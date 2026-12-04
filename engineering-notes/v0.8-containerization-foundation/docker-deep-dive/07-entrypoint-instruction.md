@@ -56,7 +56,7 @@ flowchart TD
     CFG["Build-Time Config<br/>ENTRYPOINT + CMD (+ inherit/clear)"] --> RT{"Runtime Override?"}
     RT -->|"No CLI override"| DEF["Concatenate Config.Entrypoint + Config.Cmd"]
     RT -->|"docker run IMAGE arg..."| POS["Keep Config.Entrypoint; replace CMD with arg..."]
-    RT -->|"docker run --entrypoint X arg..."| OVR["Replace Entrypoint with X; clear image CMD<br/>(--entrypoint &quot;&quot; clears Entrypoint)"]
+    RT -->|"docker run --entrypoint X arg..."| OVR["Replace Entrypoint with X; clear image CMD<br/>(Empty --entrypoint clears Entrypoint)"]
     DEF --> ARGV["Flattened OCI process.args (.Path + .Args)"]
     POS --> ARGV
     OVR --> ARGV
@@ -67,10 +67,10 @@ flowchart TD
     LAUNCH -->|"Valid binary / script"| INIT["Entrypoint Wrapper Initialization<br/>set -eu, validate env, idempotent setup"]
 
     INIT -->|"Validation / perm failure"| IFAIL["Non-zero exit BEFORE app starts"]
-    INIT -->|"Init OK"| DISP{"Conditional Dispatch<br/>case &quot;${1:-}&quot;"}
+    INIT -->|"Init OK"| DISP{"Conditional Dispatch<br/>case zero-arg safe"}
 
-    DISP -->|"Exec handoff: exec &quot;$@&quot;"| REP["execve() replaces /bin/sh at PID 1<br/>App receives intact argv &amp; ExitCode"]
-    DISP -->|"No exec: &quot;$@&quot; + trailing step"| WRAP["/bin/sh stays PID 1; app is child PID<br/>Unforwarded SIGTERM stalls stop -> 137"]
+    DISP -->|"Exec handoff: quoted exec $@"| REP["execve() replaces /bin/sh at PID 1<br/>App receives intact argv and ExitCode"]
+    DISP -->|"No exec: trailing step keeps wrapper"| WRAP["/bin/sh stays PID 1; app is child PID<br/>Unforwarded SIGTERM stalls stop to 137"]
 ```
 
 ---
@@ -739,18 +739,18 @@ echo "CH07_LAB4_PASS"
 flowchart TD
     ST["ENTRYPOINT Container Failure"] --> STAGE{"Where did it stop?"}
     STAGE -->|"Failed before script body ran"| LAUNCH{"Inspect stderr, .State.ExitCode, script"}
-    LAUNCH -->|"Exit 125 (no command specified)"| E125["--entrypoint &quot;&quot; or ENTRYPOINT [] with null CMD<br/>Supply runtime command or Dockerfile CMD"]
+    LAUNCH -->|"Exit 125 (no command specified)"| E125["Empty --entrypoint or ENTRYPOINT [] with null CMD<br/>Supply runtime command or Dockerfile CMD"]
     LAUNCH -->|"Exit 126 (permission denied)"| E126["Missing +x bit on entrypoint script<br/>Fix with chmod 0755 in Dockerfile"]
     LAUNCH -->|"Exit 255 + exec format error (runc)"| E255F["Executable script lacks #! shebang line<br/>Prepend #!/bin/sh on line 1"]
-    LAUNCH -->|"Exit 255 + no such file (runc)"| E255M["Missing interpreter or CRLF (/bin/sh^M)<br/>Convert CRLF->LF and verify interpreter"]
+    LAUNCH -->|"Exit 255 + no such file (runc)"| E255M["Missing interpreter or CRLF (/bin/sh^M)<br/>Convert CRLF to LF and verify interpreter"]
 
-    STAGE -->|"Script ran, exited early"| EARLY{"Inspect container logs &amp; exit code"}
+    STAGE -->|"Script ran, exited early"| EARLY{"Inspect container logs and exit code"}
     EARLY -->|"Non-zero before exec"| INITERR["Init check / non-root write failed<br/>Fix env vars or chown writable state dir"]
-    EARLY -->|"Exit 0 unexpectedly"| NOEXEC["Script ended cleanly without exec app<br/>Finish with exec &quot;$@&quot; on foreground process"]
+    EARLY -->|"Exit 0 unexpectedly"| NOEXEC["Script ended cleanly without exec app<br/>Finish with quoted exec $@ on foreground process"]
 
-    STAGE -->|"App started, wrong args or hung stop"| RUN{"Inspect /proc/1/cmdline &amp; events"}
-    RUN -->|"Merged or split arguments"| ARGS["Unquoted $@ or &quot;$*&quot; used instead of &quot;$@&quot;,<br/>or shell-form ENTRYPOINT bound $0"]
-    RUN -->|"Stop hung -&gt; 137 (OOMKilled=false)"| HANG["Wrapper kept /bin/sh PID 1 (no exec)<br/>or app SIGTERM handler missing/slow (Ch 06)"]
+    STAGE -->|"App started, wrong args or hung stop"| RUN{"Inspect /proc/1/cmdline and events"}
+    RUN -->|"Merged or split arguments"| ARGS["Unquoted $@ or $* used instead of quoted $@,<br/>or shell-form ENTRYPOINT bound $0"]
+    RUN -->|"Stop hung with exit 137 (OOMKilled=false)"| HANG["Wrapper kept /bin/sh PID 1 (no exec)<br/>or app SIGTERM handler missing/slow (Ch 06)"]
 ```
 
 ### 7.2 Entrypoint Failure Reference Table
