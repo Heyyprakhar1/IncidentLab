@@ -42,7 +42,7 @@ COPY ["<src>", ..., "<dest>"]
 | **`FROM`** | Initializes stage rootfs and inherited OCI config | Registry / local image / prior stage | No (sets base snapshot) |
 | **`WORKDIR`** | Sets `Config.WorkingDir` and anchors relative `<dest>` | Container rootfs path | Only if directory is created |
 | **`COPY`** | Transfers files/directories transparently into image | Build context, `--from` stage/image, named context | **Yes** (emits a filesystem diff layer) |
-| **`ADD`** | Transfers files plus tar extraction and remote URL fetch | Build context, `--from`, or HTTP/Git URL | **Yes** (emits a filesystem diff layer) |
+| **`ADD`** | Transfers files plus tar extraction and remote URL fetch | Build context or HTTP/Git URL | **Yes** (emits a filesystem diff layer) |
 
 For straightforward file, directory, and multi-stage artifact transfers, **`COPY` is the default engineering choice** because its behavior is explicit and predictable without implicit archive extraction or remote network side effects. *(Archive extraction and remote source semantics are covered in [Chapter 04: The ADD Instruction](04-add-instruction.md) and [Chapter 16: COPY vs ADD](16-copy-vs-add.md).)*
 
