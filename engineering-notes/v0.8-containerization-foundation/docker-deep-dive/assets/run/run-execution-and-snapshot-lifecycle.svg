@@ -1,0 +1,295 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 600" width="100%" height="100%" role="img" aria-labelledby="svg-title svg-desc">
+  <title id="svg-title">Docker RUN BuildKit Execution, Cache Reuse, Snapshot, and Export Lifecycle</title>
+  <desc id="svg-desc">Architectural diagram showing Dockerfile RUN syntax (shell form, exec form, SHELL override, and heredocs) compiled by the Dockerfile frontend into an LLB execution op, evaluated by the BuildKit solver against cache records using representative execution inputs (parent state, command, effective environment, mount specs, options), branching between Cache Hit reuse and Cache Miss sandbox execution with parent snapshot and temporary mount attachments (bind, cache, secret, ssh, tmpfs), producing a Result Snapshot that feeds subsequent build steps and distinct exporter operations for filesystem diff, optional OCI layer serialization with whiteouts, and image history/config/manifest output.</desc>
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b0f19" />
+      <stop offset="100%" stop-color="#111827" />
+    </linearGradient>
+    <linearGradient id="solverGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0284c7" />
+      <stop offset="100%" stop-color="#0369a1" />
+    </linearGradient>
+    <filter id="dropShadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000000" flood-opacity="0.45" />
+    </filter>
+    <marker id="arrowIndigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#818cf8" />
+    </marker>
+    <marker id="arrowSky" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
+    </marker>
+    <marker id="arrowAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24" />
+    </marker>
+    <marker id="arrowEmerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399" />
+    </marker>
+    <marker id="arrowRose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#fb7185" />
+    </marker>
+    <marker id="arrowSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#94a3b8" />
+    </marker>
+  </defs>
+
+  <!-- Canvas -->
+  <rect width="980" height="600" rx="16" fill="url(#bgGrad)" stroke="#1f2937" stroke-width="1.5" />
+
+  <!-- Title & Subtitle -->
+  <text x="490" y="34" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="19.5" font-weight="700" fill="#f8fafc" letter-spacing="0.3">
+    BuildKit RUN Execution, Snapshot &amp; Export Architecture
+  </text>
+  <text x="490" y="55" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" fill="#cbd5e1">
+    Frontend LLB compilation, solver cache lookup, ephemeral sandbox execution, result snapshots, and distinct export serialization
+  </text>
+
+  <!-- COLUMN 1: FRONTEND & LLB -->
+  <g transform="translate(24, 74)">
+    <rect width="236" height="446" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="14" y="12" width="208" height="22" rx="6" fill="#4338ca" opacity="0.5" />
+    <text x="118" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#c7d2fe">
+      1. FRONTEND &amp; LLB GRAPH
+    </text>
+
+    <!-- Dockerfile RUN Inputs -->
+    <rect x="14" y="46" width="208" height="120" rx="8" fill="#1e1b4b" stroke="#6366f1" stroke-width="1.2" />
+    <text x="118" y="65" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="700" fill="#e0e7ff">
+      Dockerfile RUN Forms
+    </text>
+    <text x="118" y="84" text-anchor="middle" font-family="system-ui, monospace" font-size="10" fill="#c7d2fe">
+      Shell: RUN cmd &amp;&amp; cmd2
+    </text>
+    <text x="118" y="101" text-anchor="middle" font-family="system-ui, monospace" font-size="10" fill="#a5b4fc">
+      Exec:  RUN ["bin","arg"]
+    </text>
+    <text x="118" y="118" text-anchor="middle" font-family="system-ui, monospace" font-size="10" fill="#a5b4fc">
+      Heredoc: RUN &lt;&lt;EOF ...
+    </text>
+    <text x="118" y="138" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#94a3b8">
+      Applies active SHELL, ENV,
+    </text>
+    <text x="118" y="152" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#94a3b8">
+      WORKDIR, USER, ARG scope
+    </text>
+
+    <!-- Frontend -> LLB -->
+    <path d="M 118 166 L 118 192" fill="none" stroke="#818cf8" stroke-width="2" marker-end="url(#arrowIndigo)" />
+
+    <rect x="14" y="196" width="208" height="114" rx="8" fill="#0f2942" stroke="#0ea5e9" stroke-width="1.2" />
+    <text x="118" y="216" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="700" fill="#e0f2fe">
+      LLB Execution Definition
+    </text>
+    <text x="118" y="234" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" fill="#bae6fd">
+      Compiled by Dockerfile frontend
+    </text>
+    <text x="118" y="251" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" fill="#7dd3fc">
+      Vertex + DAG edge dependencies:
+    </text>
+    <text x="118" y="268" text-anchor="middle" font-family="system-ui, monospace" font-size="9.5" fill="#cbd5e1">
+      - parent state input
+    </text>
+    <text x="118" y="283" text-anchor="middle" font-family="system-ui, monospace" font-size="9.5" fill="#cbd5e1">
+      - mount &amp; input edges (from=)
+    </text>
+    <text x="118" y="298" text-anchor="middle" font-family="system-ui, monospace" font-size="9.5" fill="#cbd5e1">
+      - --network / --security opts
+    </text>
+
+    <!-- Parent Snapshot Note -->
+    <rect x="14" y="324" width="208" height="106" rx="8" fill="#1e293b" stroke="#64748b" stroke-width="1.2" />
+    <text x="118" y="344" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="700" fill="#f8fafc">
+      Parent Filesystem State
+    </text>
+    <text x="118" y="362" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" fill="#cbd5e1">
+      Immutable snapshot from prior
+    </text>
+    <text x="118" y="378" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" fill="#cbd5e1">
+      FROM, COPY, ADD, or RUN step
+    </text>
+    <text x="118" y="398" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#94a3b8">
+      Cannot inherit shell variables,
+    </text>
+    <text x="118" y="413" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#94a3b8">
+      cd, or background processes
+    </text>
+  </g>
+
+  <!-- Connector Col 1 -> Col 2 -->
+  <path d="M 260 296 L 302 174" fill="none" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrowSky)" />
+  <path d="M 260 448 L 302 380" fill="none" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrowSlate)" />
+
+  <!-- COLUMN 2: SOLVER, CACHE & EXECUTION SANDBOX -->
+  <g transform="translate(292, 74)">
+    <rect width="388" height="446" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="14" y="12" width="360" height="22" rx="6" fill="#0369a1" opacity="0.5" />
+    <text x="194" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#bae6fd">
+      2. BUILDKIT SOLVER, CACHE LOOKUP &amp; EXECUTION
+    </text>
+
+    <!-- Solver Cache Lookup Box -->
+    <rect x="14" y="46" width="360" height="114" rx="8" fill="url(#solverGrad)" stroke="#38bdf8" stroke-width="1.5" />
+    <text x="194" y="65" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" font-weight="700" fill="#ffffff">
+      Solver Cache Lookup &amp; Record Matching
+    </text>
+    <text x="194" y="83" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" fill="#e0f2fe">
+      Non-exhaustive inputs: parent state, LLB op, effective env
+    </text>
+    <text x="194" y="99" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" fill="#e0f2fe">
+      (ENV, WORKDIR, USER, SHELL, ARG), mount specs, flags
+    </text>
+    <text x="194" y="117" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#fef08a">
+      Secret bytes excluded; cache records check reuse availability
+    </text>
+    <text x="194" y="135" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#bae6fd">
+      --no-cache bypasses matched reuse without global pruning
+    </text>
+
+    <!-- MISS on Left, HIT on Right -> Straight into Result Snapshot (Zero Crossing) -->
+    <path d="M 96 160 L 96 198" fill="none" stroke="#fbbf24" stroke-width="2" marker-end="url(#arrowAmber)" />
+    <text x="142" y="184" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#fde68a">
+      MISS: Execute
+    </text>
+
+    <rect x="242" y="170" width="132" height="24" rx="5" fill="#065f46" stroke="#10b981" stroke-width="1" />
+    <text x="308" y="186" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#a7f3d0">
+      HIT: Skip Sandbox
+    </text>
+    <path d="M 308 160 L 308 170" fill="none" stroke="#34d399" stroke-width="2" marker-end="url(#arrowEmerald)" />
+    <!-- Hit fast bypass arrow straight out into Result Snapshot top-left edge (abs x=722, y=144 -> rel x=426, y=70) -->
+    <path d="M 374 86 L 426 86" fill="none" stroke="#34d399" stroke-width="2" stroke-dasharray="5,3" marker-end="url(#arrowEmerald)" />
+    <path d="M 374 182 L 402 182 L 402 98 L 426 98" fill="none" stroke="#34d399" stroke-width="1.5" stroke-dasharray="4,3" opacity="0.6" />
+
+    <!-- Ephemeral Execution Sandbox -->
+    <rect x="14" y="202" width="360" height="190" rx="8" fill="#172554" stroke="#60a5fa" stroke-width="1.3" />
+    <text x="194" y="220" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" font-weight="700" fill="#eff6ff">
+      Ephemeral Step Execution Environment
+    </text>
+    <text x="194" y="236" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#bfdbfe">
+      Writable view over parent snapshot (not a persistent docker run)
+    </text>
+
+    <!-- Effective Env & Flags -->
+    <rect x="28" y="244" width="332" height="44" rx="6" fill="#0f172a" stroke="#475569" stroke-width="1" />
+    <text x="194" y="260" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="600" fill="#e2e8f0">
+      Isolation &amp; Execution Controls
+    </text>
+    <text x="194" y="277" text-anchor="middle" font-family="system-ui, monospace" font-size="9.5" fill="#93c5fd">
+      --network (default|none|host) | --security (sandbox|insecure)
+    </text>
+
+    <!-- Temporary Mount Attachments -->
+    <rect x="28" y="294" width="332" height="90" rx="6" fill="#272011" stroke="#d97706" stroke-width="1.2" />
+    <text x="194" y="311" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#fef3c7">
+      Temporary --mount Attachments (Detached Before Commit)
+    </text>
+    <text x="194" y="328" text-anchor="middle" font-family="system-ui, monospace" font-size="9" fill="#fde68a">
+      bind (ro default; rw discarded) | tmpfs (ephemeral scratch)
+    </text>
+    <text x="194" y="344" text-anchor="middle" font-family="system-ui, monospace" font-size="9" fill="#fde68a">
+      cache (builder-managed; non-guaranteed, affected by --no-cache)
+    </text>
+    <text x="194" y="360" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#fca5a5">
+      secret / ssh: ephemeral access only; deliberate copies, logs,
+    </text>
+    <text x="194" y="374" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#fca5a5">
+      or rootfs writes still persist into Snapshot / artifacts
+    </text>
+
+    <!-- Non-zero exit abort path -->
+    <path d="M 194 392 L 194 405" fill="none" stroke="#fb7185" stroke-width="2" marker-end="url(#arrowRose)" />
+    <rect x="28" y="407" width="332" height="26" rx="5" fill="#4c0519" stroke="#f43f5e" stroke-width="1.2" />
+    <text x="194" y="424" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#fecdd3">
+      Exit != 0 -&gt; Build Fails (No Result Snapshot Committed)
+    </text>
+  </g>
+
+  <!-- Connector Col 2 -> Col 3 (Below HIT bypass y=172 rel = 246 abs, zero overlap) -->
+  <path d="M 666 390 L 694 390 L 694 190 L 718 190" fill="none" stroke="#fbbf24" stroke-width="2" marker-end="url(#arrowAmber)" />
+  <rect x="646" y="294" width="54" height="18" rx="4" fill="#1e293b" stroke="#fbbf24" stroke-width="1" />
+  <text x="673" y="307" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" font-weight="700" fill="#fde68a">
+    Exit == 0
+  </text>
+
+  <!-- COLUMN 3: SNAPSHOT, EXPORT & OCI OUTPUT -->
+  <g transform="translate(708, 74)">
+    <rect width="248" height="446" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="14" y="12" width="220" height="22" rx="6" fill="#065f46" opacity="0.55" />
+    <text x="124" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#a7f3d0">
+      3. SNAPSHOT &amp; IMAGE EXPORT
+    </text>
+
+    <!-- Result Snapshot -->
+    <rect x="14" y="46" width="220" height="82" rx="8" fill="#064e3b" stroke="#10b981" stroke-width="1.3" />
+    <text x="124" y="65" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="700" fill="#ecfdf5">
+      Result Snapshot
+    </text>
+    <text x="124" y="83" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" fill="#a7f3d0">
+      Committed on exit status zero
+    </text>
+    <text x="124" y="100" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" fill="#6ee7b7">
+      Feeds subsequent build steps -&gt;
+    </text>
+    <text x="124" y="116" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#d1fae5">
+      (Cached builds reuse directly)
+    </text>
+
+    <!-- Separate Export Operations -->
+    <path d="M 124 128 L 124 152" fill="none" stroke="#34d399" stroke-width="2" marker-end="url(#arrowEmerald)" />
+
+    <rect x="14" y="156" width="220" height="156" rx="8" fill="#0f2942" stroke="#0284c7" stroke-width="1.2" />
+    <text x="124" y="176" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="700" fill="#e0f2fe">
+      Exporter Layer Serialization
+    </text>
+    <text x="124" y="195" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#bae6fd">
+      Serializes diffs / reuses existing blobs
+    </text>
+    <text x="124" y="216" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#cbd5e1">
+      Non-empty changes: OCI layer tar
+    </text>
+    <text x="124" y="232" text-anchor="middle" font-family="system-ui, monospace" font-size="9.5" fill="#7dd3fc">
+      + added/modified entries
+    </text>
+    <text x="124" y="248" text-anchor="middle" font-family="system-ui, monospace" font-size="9.5" fill="#fda4af">
+      + .wh.* / .wh..wh..opq whiteouts
+    </text>
+    <text x="124" y="272" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#94a3b8">
+      No-op RUN (e.g. RUN true):
+    </text>
+    <text x="124" y="287" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#94a3b8">
+      layer/history encoding varies across
+    </text>
+    <text x="124" y="301" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#94a3b8">
+      exporters &amp; builder implementations
+    </text>
+
+    <path d="M 124 312 L 124 336" fill="none" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrowSky)" />
+
+    <!-- Config, History & Manifest -->
+    <rect x="14" y="340" width="220" height="90" rx="8" fill="#1e293b" stroke="#64748b" stroke-width="1.2" />
+    <text x="124" y="359" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="700" fill="#f8fafc">
+      Image Config, History &amp; Store
+    </text>
+    <text x="124" y="377" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#cbd5e1">
+      Appends history, config &amp; diff_ids
+    </text>
+    <text x="124" y="394" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#cbd5e1">
+      Outputs OCI manifest / image store
+    </text>
+    <text x="124" y="413" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#94a3b8">
+      docker save packages built image;
+    </text>
+    <text x="124" y="425" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#94a3b8">
+      != compressed registry push transfer
+    </text>
+  </g>
+
+  <!-- Footer -->
+  <rect x="24" y="534" width="932" height="48" rx="8" fill="#111827" stroke="#1f2937" stroke-width="1" />
+  <text x="490" y="555" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="600" fill="#e2e8f0">
+    Engineering Principle: Keep transient build work on temporary mounts or inside a single RUN step so deleted artifacts never ship in earlier OCI layers.
+  </text>
+  <text x="490" y="572" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" fill="#94a3b8">
+    Each RUN step starts from an immutable parent snapshot, executes inside an isolated sandbox, and commits filesystem diffs only on exit status zero.
+  </text>
+</svg>
