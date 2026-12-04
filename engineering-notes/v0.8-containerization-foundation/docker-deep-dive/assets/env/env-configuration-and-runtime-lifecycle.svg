@@ -1,0 +1,338 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 620" width="100%" height="100%" role="img" aria-labelledby="svg-title svg-desc">
+  <title id="svg-title">Docker ENV Configuration, Build Substitution, Metadata Persistence, Precedence, and Runtime Process Lifecycle</title>
+  <desc id="svg-desc">Architectural diagram separating four stages of Dockerfile ENV behavior: (1) Dockerfile ENV and ARG declarations alongside frontend substitution and ephemeral RUN shell export isolation; (2) OCI Config.Env metadata persistence, empty_layer history, and BuildKit downstream RUN cache coupling; (3) Runtime override precedence across docker run -e, --env-file, Docker Compose, Kubernetes, host forwarding, empty versus unset values, and stage inheritance; and (4) Application PID 1 child process environment inheritance, exec versus shell expansion, docker exec creation-env boundary, and secret hygiene.</desc>
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b0f19" />
+      <stop offset="100%" stop-color="#111827" />
+    </linearGradient>
+    <filter id="dropShadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000000" flood-opacity="0.45" />
+    </filter>
+    <marker id="arrowIndigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#818cf8" />
+    </marker>
+    <marker id="arrowSky" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
+    </marker>
+    <marker id="arrowAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24" />
+    </marker>
+    <marker id="arrowEmerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399" />
+    </marker>
+  </defs>
+
+  <!-- Canvas Background -->
+  <rect width="1000" height="620" rx="16" fill="url(#bgGrad)" stroke="#1f2937" stroke-width="1.5" />
+
+  <!-- Title & Subtitle -->
+  <text x="500" y="34" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="19" font-weight="700" fill="#f8fafc" letter-spacing="0.2">
+    ENV Configuration, Build Scope, Precedence &amp; Runtime Lifecycle
+  </text>
+  <text x="500" y="54" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" fill="#cbd5e1">
+    Build-time substitution and OCI Config.Env persistence strictly separated from runtime overrides, precedence, and process-local state
+  </text>
+
+  <!-- COLUMN 1: DOCKERFILE DECLARATION & BUILD EXECUTION -->
+  <g transform="translate(20, 72)">
+    <rect width="222" height="458" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="12" y="12" width="198" height="22" rx="6" fill="#4338ca" opacity="0.5" />
+    <text x="111" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.2" font-weight="700" fill="#c7d2fe">
+      1. BUILD-TIME DECLARATION
+    </text>
+
+    <!-- Declaration Rules -->
+    <rect x="12" y="46" width="198" height="196" rx="8" fill="#1e1b4b" stroke="#6366f1" stroke-width="1.2" />
+    <text x="111" y="65" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#e0e7ff">
+      Dockerfile ENV &amp; ARG
+    </text>
+    <text x="111" y="85" text-anchor="middle" font-family="system-ui, monospace" font-size="9" fill="#c7d2fe">
+      ENV K1=v1 K2="${K1:-def}"
+    </text>
+    <text x="111" y="102" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#fde68a">
+      Legacy ENV K V triggers warning
+    </text>
+    <text x="111" y="122" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#e0e7ff">
+      Same-line ENV reads prior state
+    </text>
+    <text x="111" y="138" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#e0e7ff">
+      (ENV A=new B=$A gets old A!)
+    </text>
+    <text x="111" y="160" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#7dd3fc">
+      ARG -> ENV promotes build input
+    </text>
+    <text x="111" y="176" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#7dd3fc">
+      Same-name ARG after ENV overrides
+    </text>
+    <text x="111" y="192" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#7dd3fc">
+      build step, NOT Config.Env
+    </text>
+    <text x="111" y="216" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#94a3b8">
+      Independent stages reset ENV;
+    </text>
+    <text x="111" y="230" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#94a3b8">
+      FROM base/stage inherits it
+    </text>
+
+    <path d="M 111 242 L 111 268" fill="none" stroke="#818cf8" stroke-width="2" marker-end="url(#arrowIndigo)" />
+
+    <!-- Build Expansion & RUN Scope -->
+    <rect x="12" y="272" width="198" height="172" rx="8" fill="#0f2942" stroke="#0284c7" stroke-width="1.2" />
+    <text x="111" y="291" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#e0f2fe">
+      Build Substitution &amp; RUN
+    </text>
+    <text x="111" y="311" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#bae6fd">
+      Frontend expands $VAR in WORKDIR,
+    </text>
+    <text x="111" y="326" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#bae6fd">
+      COPY, ADD, ENV, USER, LABEL...
+    </text>
+    <text x="111" y="346" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#7dd3fc">
+      Modifiers: ${V:-w}, ${V:+w}, ${V-w}
+    </text>
+    <text x="111" y="366" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#e0f2fe">
+      RUN sees active ENV in step env
+    </text>
+    <text x="111" y="390" text-anchor="middle" font-family="system-ui, monospace" font-size="8.8" fill="#fca5a5">
+      RUN export X=1  (ephemeral!)
+    </text>
+    <text x="111" y="407" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#fda4af">
+      Dies when RUN exits; does NOT pass
+    </text>
+    <text x="111" y="422" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#fda4af">
+      to next RUN or Config.Env
+    </text>
+  </g>
+
+  <!-- Connector 1 -> 2 -->
+  <path d="M 242 180 L 262 150" fill="none" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrowSky)" />
+
+  <!-- COLUMN 2: PERSISTED IMAGE CONFIG & BUILDKIT CACHE -->
+  <g transform="translate(266, 72)">
+    <rect width="222" height="458" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="12" y="12" width="198" height="22" rx="6" fill="#0369a1" opacity="0.55" />
+    <text x="111" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.2" font-weight="700" fill="#bae6fd">
+      2. IMAGE CONFIG &amp; CACHE
+    </text>
+
+    <!-- OCI Metadata Persistence -->
+    <rect x="12" y="46" width="198" height="196" rx="8" fill="#0c4a6e" stroke="#0284c7" stroke-width="1.3" />
+    <text x="111" y="65" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#f0f9ff">
+      OCI Config.Env Metadata
+    </text>
+    <text x="111" y="85" text-anchor="middle" font-family="system-ui, monospace" font-size="9" fill="#7dd3fc">
+      Config.Env: ["KEY=val", ...]
+    </text>
+    <text x="111" y="102" text-anchor="middle" font-family="system-ui, monospace" font-size="8.8" fill="#7dd3fc">
+      history[].empty_layer = true
+    </text>
+    <text x="111" y="123" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#e0f2fe">
+      Zero new filesystem tar layers;
+    </text>
+    <text x="111" y="138" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#e0f2fe">
+      rootfs.diff_ids stays unchanged
+    </text>
+    <text x="111" y="159" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#bae6fd">
+      Mutates image config digest (ID)
+    </text>
+    <text x="111" y="182" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#fda4af">
+      Visible in inspect &amp; docker history
+    </text>
+    <text x="111" y="198" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#fda4af">
+      Never embed secrets with ENV/ARG
+    </text>
+    <text x="111" y="214" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#94a3b8">
+      (Runtime override never wipes old
+    </text>
+    <text x="111" y="229" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#94a3b8">
+      values baked into image history)
+    </text>
+
+    <path d="M 111 242 L 111 268" fill="none" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrowSky)" />
+
+    <!-- BuildKit Cache Coupling -->
+    <rect x="12" y="272" width="198" height="172" rx="8" fill="#1e293b" stroke="#38bdf8" stroke-width="1.2" />
+    <text x="111" y="291" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#e0f2fe">
+      BuildKit Cache Impact
+    </text>
+    <text x="111" y="313" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#e2e8f0">
+      Effective ENV feeds subsequent
+    </text>
+    <text x="111" y="328" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#e2e8f0">
+      RUN cache keys in BuildKit DAG
+    </text>
+    <text x="111" y="352" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#6ee7b7">
+      Stable ENV -> RUN stays CACHED
+    </text>
+    <text x="111" y="370" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#fca5a5">
+      Changed ENV above RUN -> misses
+    </text>
+    <text x="111" y="394" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#fde68a">
+      Place volatile ENV below heavy
+    </text>
+    <text x="111" y="409" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#fde68a">
+      RUN installs to preserve cache
+    </text>
+    <text x="111" y="430" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" fill="#94a3b8">
+      (Behavior varies across builders)
+    </text>
+  </g>
+
+  <!-- Connector 2 -> 3 -->
+  <path d="M 488 180 L 508 160" fill="none" stroke="#fbbf24" stroke-width="2" marker-end="url(#arrowAmber)" />
+
+  <!-- COLUMN 3: RUNTIME OVERRIDES & PRECEDENCE -->
+  <g transform="translate(512, 72)">
+    <rect width="222" height="458" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="12" y="12" width="198" height="22" rx="6" fill="#92400e" opacity="0.6" />
+    <text x="111" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.2" font-weight="700" fill="#fde68a">
+      3. RUNTIME PRECEDENCE
+    </text>
+
+    <!-- CLI, Compose & K8s -->
+    <rect x="12" y="46" width="198" height="218" rx="8" fill="#451a03" stroke="#f59e0b" stroke-width="1.2" />
+    <text x="111" y="65" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#fef3c7">
+      Override Hierarchy
+    </text>
+    <text x="111" y="86" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#fde68a">
+      Docker CLI (highest to lowest):
+    </text>
+    <text x="111" y="102" text-anchor="middle" font-family="system-ui, monospace" font-size="8.8" fill="#fef3c7">
+      -e K=V (last -e wins) &gt; --env-file
+    </text>
+    <text x="111" y="118" text-anchor="middle" font-family="system-ui, monospace" font-size="8.8" fill="#fef3c7">
+      &gt; Image Config.Env
+    </text>
+    <text x="111" y="142" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#fde68a">
+      Compose (documented):
+    </text>
+    <text x="111" y="158" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" fill="#fef3c7">
+      run -e &gt; env/env_file &gt; Image ENV
+    </text>
+    <text x="111" y="174" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" fill="#cbd5e1">
+      (.env substitutes YAML; env_file
+    </text>
+    <text x="111" y="188" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" fill="#cbd5e1">
+      injects variables into container)
+    </text>
+    <text x="111" y="212" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#fde68a">
+      Kubernetes (documented):
+    </text>
+    <text x="111" y="228" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" fill="#fef3c7">
+      env/valueFrom &gt; later envFrom
+    </text>
+    <text x="111" y="244" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" fill="#fef3c7">
+      &gt; earlier envFrom &gt; Image ENV
+    </text>
+
+    <path d="M 111 264 L 111 290" fill="none" stroke="#fbbf24" stroke-width="2" marker-end="url(#arrowAmber)" />
+
+    <!-- Empty vs Unset & Host Forwarding -->
+    <rect x="12" y="294" width="198" height="150" rx="8" fill="#1e293b" stroke="#64748b" stroke-width="1.2" />
+    <text x="111" y="313" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.8" font-weight="700" fill="#f1f5f9">
+      Empty vs. Unset Forwarding
+    </text>
+    <text x="111" y="335" text-anchor="middle" font-family="system-ui, monospace" font-size="8.8" fill="#7dd3fc">
+      -e K=""  or  K=  in env-file
+    </text>
+    <text x="111" y="351" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#e2e8f0">
+      Defined as empty string ""
+    </text>
+    <text x="111" y="373" text-anchor="middle" font-family="system-ui, monospace" font-size="8.8" fill="#fde68a">
+      -e HOST_K  or  HOST_K in env-file
+    </text>
+    <text x="111" y="390" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#6ee7b7">
+      Set/empty on host -&gt; forwarded
+    </text>
+    <text x="111" y="406" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#fca5a5">
+      Unset on host -&gt; stays UNSET
+    </text>
+    <text x="111" y="428" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" fill="#94a3b8">
+      (No image rebuild required)
+    </text>
+  </g>
+
+  <!-- Connector 3 -> 4 -->
+  <path d="M 734 200 L 754 160" fill="none" stroke="#34d399" stroke-width="2" marker-end="url(#arrowEmerald)" />
+
+  <!-- COLUMN 4: APPLICATION PROCESS & SECURITY -->
+  <g transform="translate(758, 72)">
+    <rect width="222" height="458" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="12" y="12" width="198" height="22" rx="6" fill="#065f46" opacity="0.55" />
+    <text x="111" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.2" font-weight="700" fill="#a7f3d0">
+      4. PROCESS &amp; SECURITY
+    </text>
+
+    <!-- Process Environment & Exec Boundary -->
+    <rect x="12" y="46" width="198" height="218" rx="8" fill="#064e3b" stroke="#10b981" stroke-width="1.2" />
+    <text x="111" y="65" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#ecfdf5">
+      Process Environment Scope
+    </text>
+    <text x="111" y="86" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#a7f3d0">
+      PID 1 inherits resolved container
+    </text>
+    <text x="111" y="101" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#a7f3d0">
+      config env; child procs inherit it
+    </text>
+    <text x="111" y="123" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#6ee7b7">
+      Shell CMD/EP expands runtime $VAR
+    </text>
+    <text x="111" y="139" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#fde68a">
+      Exec ["/bin/echo","$V"] -&gt; literal
+    </text>
+    <text x="111" y="155" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" fill="#d1fae5">
+      (App getenv() still reads V directly!)
+    </text>
+    <text x="111" y="179" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#ecfdf5" font-weight="600">
+      Container Config vs Process-Local
+    </text>
+    <text x="111" y="196" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#a7f3d0">
+      export inside PID 1 stays local to
+    </text>
+    <text x="111" y="211" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#a7f3d0">
+      PID 1; docker exec reads creation
+    </text>
+    <text x="111" y="226" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#a7f3d0">
+      container env (+ its own -e flags)
+    </text>
+    <text x="111" y="247" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" fill="#94a3b8">
+      Unexported shell vars stay shell-only
+    </text>
+
+    <path d="M 111 264 L 111 290" fill="none" stroke="#34d399" stroke-width="2" marker-end="url(#arrowEmerald)" />
+
+    <!-- Security & Secret Hygiene -->
+    <rect x="12" y="294" width="198" height="150" rx="8" fill="#4c0519" stroke="#f43f5e" stroke-width="1.2" />
+    <text x="111" y="313" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.8" font-weight="700" fill="#fecdd3">
+      Production &amp; Secret Hygiene
+    </text>
+    <text x="111" y="335" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#fda4af">
+      Immutable image + defaults + fail-fast
+    </text>
+    <text x="111" y="351" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#fda4af">
+      entrypoint checks (never log secret!)
+    </text>
+    <text x="111" y="373" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#fecdd3">
+      Build secrets: --mount=type=secret
+    </text>
+    <text x="111" y="389" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#fecdd3">
+      Runtime secrets: ACL-scoped mounts/env
+    </text>
+    <text x="111" y="409" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" fill="#fda4af">
+      /proc/PID/environ &amp; inspect expose vars
+    </text>
+    <text x="111" y="427" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" fill="#94a3b8">
+      Leaked ENV -&gt; remove, rebuild &amp; rotate
+    </text>
+  </g>
+
+  <!-- Footer -->
+  <rect x="20" y="546" width="960" height="54" rx="8" fill="#111827" stroke="#1f2937" stroke-width="1" />
+  <text x="500" y="568" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.4" font-weight="600" fill="#e2e8f0">
+    Engineering Principle: Keep immutable images secret-free; store non-sensitive defaults in Config.Env and inject environment overrides at runtime.
+  </text>
+  <text x="500" y="587" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" fill="#94a3b8">
+    Order volatile ENV below heavy RUN installs for BuildKit cache stability, and distinguish container creation config from process-local variables.
+  </text>
+</svg>
