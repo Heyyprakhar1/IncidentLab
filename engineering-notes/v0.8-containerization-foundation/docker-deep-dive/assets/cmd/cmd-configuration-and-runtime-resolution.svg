@@ -1,0 +1,341 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 600" width="100%" height="100%" role="img" aria-labelledby="svg-title svg-desc">
+  <title id="svg-title">Docker CMD Build-Time Configuration, Runtime Resolution, PID 1, and Signal Lifecycle</title>
+  <desc id="svg-desc">Architectural diagram separating four lifecycle stages for the Dockerfile CMD instruction: (1) Build-time Dockerfile frontend parsing and SHELL prefixing applied only to shell-form CMD/ENTRYPOINT alongside inheritance rules; (2) Persisted OCI image configuration (Config.Entrypoint, Config.Cmd, empty_layer history, unchanged rootfs diff_ids); (3) Container creation and runtime overrides via CLI positional arguments or --entrypoint without reapplying Dockerfile SHELL to produce flattened OCI process.args; and (4) Runtime PID 1 process startup (direct binary, shell wrapper, tail-exec, or --init) with SIGTERM handling versus PID 1 timeout escalation to SIGKILL and exit-code diagnostics.</desc>
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b0f19" />
+      <stop offset="100%" stop-color="#111827" />
+    </linearGradient>
+    <linearGradient id="cfgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0284c7" />
+      <stop offset="100%" stop-color="#0369a1" />
+    </linearGradient>
+    <filter id="dropShadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000000" flood-opacity="0.45" />
+    </filter>
+    <marker id="arrowIndigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#818cf8" />
+    </marker>
+    <marker id="arrowSky" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
+    </marker>
+    <marker id="arrowAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24" />
+    </marker>
+    <marker id="arrowEmerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399" />
+    </marker>
+    <marker id="arrowRose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#fb7185" />
+    </marker>
+  </defs>
+
+  <!-- Canvas Background -->
+  <rect width="1000" height="600" rx="16" fill="url(#bgGrad)" stroke="#1f2937" stroke-width="1.5" />
+
+  <!-- Title & Subtitle -->
+  <text x="500" y="34" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="19.5" font-weight="700" fill="#f8fafc" letter-spacing="0.3">
+    CMD Configuration, Runtime Resolution, PID 1 &amp; Signal Architecture
+  </text>
+  <text x="500" y="54" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" fill="#cbd5e1">
+    Build-time SHELL prefixing and config persistence strictly separated from container creation, runtime overrides, and execution
+  </text>
+
+  <!-- COLUMN 1: BUILD-TIME PARSING -->
+  <g transform="translate(20, 72)">
+    <rect width="222" height="448" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="12" y="12" width="198" height="22" rx="6" fill="#4338ca" opacity="0.5" />
+    <text x="111" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#c7d2fe">
+      1. BUILD TIME (FRONTEND)
+    </text>
+
+    <!-- Dockerfile Forms -->
+    <rect x="12" y="44" width="198" height="122" rx="8" fill="#1e1b4b" stroke="#6366f1" stroke-width="1.2" />
+    <text x="111" y="63" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="700" fill="#e0e7ff">
+      Dockerfile Syntax Forms
+    </text>
+    <text x="111" y="81" text-anchor="middle" font-family="system-ui, monospace" font-size="9.5" fill="#c7d2fe">
+      Exec: CMD ["bin", "arg"]
+    </text>
+    <text x="111" y="97" text-anchor="middle" font-family="system-ui, monospace" font-size="9.5" fill="#c7d2fe">
+      Args: CMD ["arg1", "arg2"]
+    </text>
+    <text x="111" y="113" text-anchor="middle" font-family="system-ui, monospace" font-size="9.5" fill="#fde68a">
+      Shell: CMD echo $VAR
+    </text>
+    <text x="111" y="134" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#94a3b8">
+      Only final CMD applies in stage;
+    </text>
+    <text x="111" y="149" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#94a3b8">
+      never executes command at build
+    </text>
+
+    <path d="M 111 166 L 111 188" fill="none" stroke="#818cf8" stroke-width="2" marker-end="url(#arrowIndigo)" />
+
+    <!-- SHELL Prefix Construction (Build Time Only) -->
+    <rect x="12" y="192" width="198" height="106" rx="8" fill="#0f2942" stroke="#0ea5e9" stroke-width="1.2" />
+    <text x="111" y="211" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#e0f2fe">
+      Build-Time SHELL Prefixing
+    </text>
+    <text x="111" y="229" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#bae6fd">
+      Applied ONLY to shell-form lines
+    </text>
+    <text x="111" y="246" text-anchor="middle" font-family="system-ui, monospace" font-size="9" fill="#7dd3fc">
+      Linux default: ["/bin/sh", "-c"]
+    </text>
+    <text x="111" y="262" text-anchor="middle" font-family="system-ui, monospace" font-size="9" fill="#7dd3fc">
+      or active SHELL ["bin", "-flg"]
+    </text>
+    <text x="111" y="282" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#fca5a5">
+      Exec form &amp; runtime CLI bypass this
+    </text>
+
+    <path d="M 111 298 L 111 320" fill="none" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrowSky)" />
+
+    <!-- Inheritance Rules -->
+    <rect x="12" y="324" width="198" height="110" rx="8" fill="#1e293b" stroke="#64748b" stroke-width="1.2" />
+    <text x="111" y="343" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#f8fafc">
+      Base &amp; Stage Inheritance
+    </text>
+    <text x="111" y="362" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#cbd5e1">
+      FROM inherits base Config.Cmd
+    </text>
+    <text x="111" y="379" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#fde68a">
+      New ENTRYPOINT resets inherited
+    </text>
+    <text x="111" y="394" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#fde68a">
+      base CMD unless redeclared
+    </text>
+    <text x="111" y="413" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#94a3b8">
+      Same-stage order: check inspect
+    </text>
+  </g>
+
+  <!-- Connector 1 -> 2 -->
+  <path d="M 242 246 L 264 246" fill="none" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrowSky)" />
+
+  <!-- COLUMN 2: PERSISTED IMAGE CONFIG -->
+  <g transform="translate(268, 72)">
+    <rect width="218" height="448" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="12" y="12" width="194" height="22" rx="6" fill="#0369a1" opacity="0.55" />
+    <text x="109" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#bae6fd">
+      2. PERSISTED IMAGE CONFIG
+    </text>
+
+    <!-- Image Config JSON -->
+    <rect x="12" y="44" width="194" height="160" rx="8" fill="url(#cfgGrad)" stroke="#38bdf8" stroke-width="1.5" />
+    <text x="109" y="64" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="700" fill="#ffffff">
+      OCI / Docker Config JSON
+    </text>
+    <text x="109" y="85" text-anchor="middle" font-family="system-ui, monospace" font-size="9.5" fill="#e0f2fe">
+      Config.Entrypoint: [...]
+    </text>
+    <text x="109" y="102" text-anchor="middle" font-family="system-ui, monospace" font-size="9.5" fill="#e0f2fe">
+      Config.Cmd: [...]
+    </text>
+    <text x="109" y="119" text-anchor="middle" font-family="system-ui, monospace" font-size="9.5" fill="#bae6fd">
+      Config.Shell: [...] (if set)
+    </text>
+    <text x="109" y="142" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#fef08a">
+      Shell-form Cmd is already saved
+    </text>
+    <text x="109" y="157" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#fef08a">
+      as ["/bin/sh","-c","..."]
+    </text>
+    <text x="109" y="180" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#e0f2fe">
+      Docker CLI / Compose / K8s read
+    </text>
+    <text x="109" y="194" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#e0f2fe">
+      these stored string arrays
+    </text>
+
+    <path d="M 109 204 L 109 228" fill="none" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrowSky)" />
+
+    <!-- History & Empty Layer -->
+    <rect x="12" y="232" width="194" height="202" rx="8" fill="#0f2942" stroke="#0284c7" stroke-width="1.2" />
+    <text x="109" y="252" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#e0f2fe">
+      Metadata History &amp; Cache
+    </text>
+    <text x="109" y="274" text-anchor="middle" font-family="system-ui, monospace" font-size="9.5" fill="#34d399">
+      history[].empty_layer = true
+    </text>
+    <text x="109" y="294" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#cbd5e1">
+      Zero new filesystem tar layers;
+    </text>
+    <text x="109" y="310" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#cbd5e1">
+      rootfs.diff_ids remain unchanged
+    </text>
+    <text x="109" y="336" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#cbd5e1">
+      Updates image config digest ID
+    </text>
+    <text x="109" y="352" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#cbd5e1">
+      when resulting metadata differs
+    </text>
+    <text x="109" y="378" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#94a3b8">
+      Changing final CMD can preserve
+    </text>
+    <text x="109" y="394" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#94a3b8">
+      reusable upstream COPY / RUN
+    </text>
+    <text x="109" y="410" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#94a3b8">
+      BuildKit cache vertices
+    </text>
+  </g>
+
+  <!-- Connector 2 -> 3 -->
+  <path d="M 486 146 L 508 146" fill="none" stroke="#fbbf24" stroke-width="2" marker-end="url(#arrowAmber)" />
+
+  <!-- COLUMN 3: CONTAINER CREATION & RUNTIME OVERRIDES -->
+  <g transform="translate(512, 72)">
+    <rect width="222" height="448" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="12" y="12" width="198" height="22" rx="6" fill="#92400e" opacity="0.6" />
+    <text x="111" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#fde68a">
+      3. CONTAINER CREATION
+    </text>
+
+    <!-- Runtime Overrides -->
+    <rect x="12" y="44" width="198" height="172" rx="8" fill="#272011" stroke="#d97706" stroke-width="1.2" />
+    <text x="111" y="63" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="700" fill="#fef3c7">
+      Runtime Override Resolution
+    </text>
+    <text x="111" y="83" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#fde68a">
+      No args: use Config.Entrypoint+Cmd
+    </text>
+    <text x="111" y="102" text-anchor="middle" font-family="system-ui, monospace" font-size="9" fill="#cbd5e1">
+      run IMG arg...: replaces Cmd only
+    </text>
+    <text x="111" y="120" text-anchor="middle" font-family="system-ui, monospace" font-size="9" fill="#fca5a5">
+      --entrypoint X: clears Config.Cmd
+    </text>
+    <text x="111" y="141" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#94a3b8">
+      Compose / K8s have distinct rules:
+    </text>
+    <text x="111" y="156" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#94a3b8">
+      K8s command overrides EP+Cmd;
+    </text>
+    <text x="111" y="171" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#94a3b8">
+      Compose string != Dockerfile SHELL
+    </text>
+    <rect x="20" y="182" width="182" height="24" rx="4" fill="#451a03" stroke="#f59e0b" stroke-width="1" />
+    <text x="111" y="198" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" font-weight="700" fill="#fde68a">
+      Does NOT reapply Dockerfile SHELL
+    </text>
+
+    <path d="M 111 216 L 111 240" fill="none" stroke="#fbbf24" stroke-width="2" marker-end="url(#arrowAmber)" />
+
+    <!-- Effective OCI process.args -->
+    <rect x="12" y="244" width="198" height="190" rx="8" fill="#172554" stroke="#60a5fa" stroke-width="1.2" />
+    <text x="111" y="264" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="700" fill="#eff6ff">
+      OCI Runtime process.args
+    </text>
+    <text x="111" y="284" text-anchor="middle" font-family="system-ui, monospace" font-size="9.5" fill="#93c5fd">
+      Flattened argv = EP + CMD/Args
+    </text>
+    <text x="111" y="303" text-anchor="middle" font-family="system-ui, monospace" font-size="9" fill="#cbd5e1">
+      docker inspect: .Path + .Args
+    </text>
+    <text x="111" y="327" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#bfdbfe">
+      If EP was shell-prefixed at
+    </text>
+    <text x="111" y="342" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#bfdbfe">
+      build time, trailing CMD args
+    </text>
+    <text x="111" y="357" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#bfdbfe">
+      become $0, $1, $@ in sh -c
+    </text>
+    <text x="111" y="384" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#fda4af">
+      docker create resolves this here;
+    </text>
+    <text x="111" y="399" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#fda4af">
+      CLI/daemon pre-start error -&gt; 125
+    </text>
+    <text x="111" y="418" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#94a3b8">
+      Missing/unexec target fails launch
+    </text>
+  </g>
+
+  <!-- Connector 3 -> 4 -->
+  <path d="M 734 316 L 756 206" fill="none" stroke="#34d399" stroke-width="2" marker-end="url(#arrowEmerald)" />
+
+  <!-- COLUMN 4: RUNTIME EXECUTION, PID 1 & SIGNALS -->
+  <g transform="translate(760, 72)">
+    <rect width="220" height="448" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="12" y="12" width="196" height="22" rx="6" fill="#065f46" opacity="0.55" />
+    <text x="110" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#a7f3d0">
+      4. RUNTIME PID 1 &amp; SIGNALS
+    </text>
+
+    <!-- Process Startup (PID 1) -->
+    <rect x="12" y="44" width="196" height="140" rx="8" fill="#064e3b" stroke="#10b981" stroke-width="1.3" />
+    <text x="110" y="63" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="700" fill="#ecfdf5">
+      Container Start (PID 1)
+    </text>
+    <text x="110" y="83" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#a7f3d0">
+      Exec form / tail-exec -&gt; app PID 1
+    </text>
+    <text x="110" y="100" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#a7f3d0">
+      Compound shell -&gt; /bin/sh PID 1
+    </text>
+    <text x="110" y="117" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#6ee7b7">
+      --init -&gt; init (e.g. tini) PID 1
+    </text>
+    <text x="110" y="139" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#d1fae5">
+      Shell expands runtime $ENV only
+    </text>
+    <text x="110" y="153" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#d1fae5">
+      when a shell runs; container stops
+    </text>
+    <text x="110" y="167" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#d1fae5">
+      as soon as PID 1 exits
+    </text>
+
+    <path d="M 110 184 L 110 206" fill="none" stroke="#34d399" stroke-width="2" marker-end="url(#arrowEmerald)" />
+
+    <!-- Signal Delivery & Shutdown -->
+    <rect x="12" y="210" width="196" height="156" rx="8" fill="#0f2942" stroke="#0284c7" stroke-width="1.2" />
+    <text x="110" y="229" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#e0f2fe">
+      Signal Delivery (pid_namespaces)
+    </text>
+    <text x="110" y="249" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#bae6fd">
+      docker stop -&gt; SIGTERM (or STOPSIGNAL)
+    </text>
+    <text x="110" y="268" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#6ee7b7">
+      Handler needed for SIGTERM
+    </text>
+    <text x="110" y="286" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#fde68a">
+      Unhandled / slow cleanup -&gt; timeout
+    </text>
+    <text x="110" y="302" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#fde68a">
+      (Exec / --init != guaranteed exit)
+    </text>
+    <text x="110" y="324" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#fca5a5">
+      Timeout / kill -&gt; ancestor SIGKILL
+    </text>
+    <text x="110" y="340" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#fca5a5">
+      137/143 consistent, not proof alone
+    </text>
+    <text x="110" y="356" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#94a3b8">
+      Ancestor SIGSTOP stops; same-ns blocked
+    </text>
+
+    <path d="M 110 366 L 110 388" fill="none" stroke="#fb7185" stroke-width="2" marker-end="url(#arrowRose)" />
+
+    <!-- Exit Diagnostics -->
+    <rect x="12" y="392" width="196" height="42" rx="6" fill="#4c0519" stroke="#f43f5e" stroke-width="1.2" />
+    <text x="110" y="409" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" font-weight="700" fill="#fecdd3">
+      Corroborate ExitCode, State, Events
+    </text>
+    <text x="110" y="424" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#fda4af">
+      Check OOMKilled, kernel/app logs
+    </text>
+  </g>
+
+  <!-- Footer -->
+  <rect x="20" y="534" width="960" height="48" rx="8" fill="#111827" stroke="#1f2937" stroke-width="1" />
+  <text x="500" y="554" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.8" font-weight="600" fill="#e2e8f0">
+    Engineering Principle: CMD writes runtime startup metadata at build time; runtime behavior depends on Entrypoint+Cmd resolution, PID 1 signals, and corroborated logs.
+  </text>
+  <text x="500" y="571" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" fill="#94a3b8">
+    Shell prefixing via SHELL happens in Column 1 (build time); runtime overrides in Column 3 never inherit or reapply Dockerfile SHELL.
+  </text>
+</svg>
