@@ -1,0 +1,257 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 550" width="100%" height="100%" role="img" aria-labelledby="svg-title svg-desc">
+  <title id="svg-title">Docker ADD Instruction Source Pipeline and Extraction Architecture</title>
+  <desc id="svg-desc">Architectural diagram showing the four ADD source branches (local files/directories with .dockerignore, local tar archives detected by magic bytes across identity/gzip/bzip2/xz/zstd vs literal .zip/.gz, remote HTTP/HTTPS URLs with 0600 default, --checksum=sha256, HTTP_AUTH secrets, and --unpack=true, and remote Git repositories with #ref:dir, --keep-git-dir, and commit SHA --checksum), followed by BuildKit unpack/metadata processing and destination rootfs placement anchored by WORKDIR.</desc>
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b0f19" />
+      <stop offset="100%" stop-color="#111827" />
+    </linearGradient>
+    <linearGradient id="coreGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0284c7" />
+      <stop offset="100%" stop-color="#0369a1" />
+    </linearGradient>
+    <filter id="dropShadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000000" flood-opacity="0.5" />
+    </filter>
+    <marker id="arrowIndigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#818cf8" />
+    </marker>
+    <marker id="arrowSky" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
+    </marker>
+    <marker id="arrowAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24" />
+    </marker>
+    <marker id="arrowViolet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#c084fc" />
+    </marker>
+    <marker id="arrowEmerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399" />
+    </marker>
+  </defs>
+
+  <!-- Canvas Background -->
+  <rect width="960" height="550" rx="16" fill="url(#bgGrad)" stroke="#1f2937" stroke-width="1.5" />
+
+  <!-- Header -->
+  <text x="480" y="34" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="20" font-weight="700" fill="#f8fafc" letter-spacing="0.4">
+    Source Pipeline &amp; Extraction Architecture: The Dockerfile ADD Instruction
+  </text>
+  <text x="480" y="55" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" fill="#cbd5e1">
+    Four source branches, magic-byte tar recognition, explicit unpack/checksum controls, and target rootfs layer emission
+  </text>
+
+  <!-- COLUMN 1: SOURCE TYPES -->
+  <g transform="translate(26, 74)">
+    <rect width="292" height="404" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="14" y="12" width="180" height="22" rx="6" fill="#4338ca" opacity="0.45" />
+    <text x="104" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#c7d2fe">
+      1. SUPPORTED ADD SOURCES
+    </text>
+
+    <!-- 1A: Local Files / Directories -->
+    <rect x="14" y="44" width="264" height="72" rx="8" fill="#1e1b4b" stroke="#6366f1" stroke-width="1.2" />
+    <text x="146" y="62" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" font-weight="700" fill="#e0e7ff">
+      Local Files &amp; Directories
+    </text>
+    <text x="146" y="78" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" fill="#cbd5e1">
+      Filtered by .dockerignore (context root /)
+    </text>
+    <text x="146" y="95" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" fill="#a5b4fc">
+      Same transfer semantics as COPY (prefer COPY)
+    </text>
+
+    <!-- 1B: Local Tar Archives -->
+    <rect x="14" y="126" width="264" height="84" rx="8" fill="#0f2942" stroke="#0284c7" stroke-width="1.2" />
+    <text x="146" y="144" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" font-weight="700" fill="#e0f2fe">
+      Local Archive Candidates
+    </text>
+    <text x="146" y="160" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" fill="#bae6fd">
+      Magic-byte tar check (ignores filename extension)
+    </text>
+    <text x="146" y="176" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" fill="#7dd3fc">
+      tar / gz / bz2 / xz / zst -&gt; auto-unpack
+    </text>
+    <text x="146" y="192" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" fill="#94a3b8">
+      .zip, plain .gz, empty file -&gt; literal copy
+    </text>
+
+    <!-- 1C: Remote HTTP / HTTPS -->
+    <rect x="14" y="220" width="264" height="84" rx="8" fill="#272011" stroke="#d97706" stroke-width="1.2" />
+    <text x="146" y="238" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" font-weight="700" fill="#fef3c7">
+      Remote HTTP / HTTPS URLs
+    </text>
+    <text x="146" y="254" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" fill="#fde68a">
+      Bypasses .dockerignore; default mode 0600
+    </text>
+    <text x="146" y="270" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" fill="#fcd34d">
+      Downloads literally (requires --unpack=true)
+    </text>
+    <text x="146" y="286" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#cbd5e1">
+      Auth: HTTP_AUTH_TOKEN/HEADER_&lt;host&gt; secrets
+    </text>
+
+    <!-- 1D: Remote Git Repositories -->
+    <rect x="14" y="314" width="264" height="78" rx="8" fill="#2e1065" stroke="#a855f7" stroke-width="1.2" />
+    <text x="146" y="332" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" font-weight="700" fill="#f3e8ff">
+      Remote Git Repositories (BuildKit)
+    </text>
+    <text x="146" y="348" text-anchor="middle" font-family="system-ui, monospace" font-size="10" fill="#e9d5ff">
+      &lt;repo.git&gt;#&lt;ref&gt;:&lt;subdir&gt;
+    </text>
+    <text x="146" y="365" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" fill="#d8b4fe">
+      Strips .git by default (--keep-git-dir=true)
+    </text>
+    <text x="146" y="381" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#cbd5e1">
+      Auth: --ssh forwarding or GIT_AUTH_* secrets
+    </text>
+  </g>
+
+  <!-- Connectors Col 1 -> Col 2 -->
+  <path d="M 318 154 L 352 175" fill="none" stroke="#818cf8" stroke-width="2" marker-end="url(#arrowIndigo)" />
+  <path d="M 318 242 L 352 242" fill="none" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrowSky)" />
+  <path d="M 318 336 L 352 315" fill="none" stroke="#fbbf24" stroke-width="2" marker-end="url(#arrowAmber)" />
+  <path d="M 318 426 L 352 385" fill="none" stroke="#c084fc" stroke-width="2" marker-end="url(#arrowViolet)" />
+
+  <!-- COLUMN 2: VERIFICATION, UNPACK & CACHE -->
+  <g transform="translate(354, 74)">
+    <rect width="264" height="404" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="14" y="12" width="212" height="22" rx="6" fill="#0369a1" opacity="0.45" />
+    <text x="120" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#bae6fd">
+      2. VERIFY, UNPACK &amp; METADATA
+    </text>
+
+    <!-- Integrity Verification -->
+    <rect x="14" y="44" width="236" height="92" rx="8" fill="#1e293b" stroke="#38bdf8" stroke-width="1.2" />
+    <text x="132" y="63" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" font-weight="700" fill="#f8fafc">
+      Integrity Verification (--checksum)
+    </text>
+    <text x="132" y="81" text-anchor="middle" font-family="system-ui, monospace" font-size="10" fill="#7dd3fc">
+      HTTP: sha256:&lt;64-hex-digest&gt;
+    </text>
+    <text x="132" y="98" text-anchor="middle" font-family="system-ui, monospace" font-size="10" fill="#d8b4fe">
+      Git: &lt;commit-sha&gt; (prefer full 40-char)
+    </text>
+    <text x="132" y="116" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#fda4af">
+      Mismatch aborts build; hash != publisher trust
+    </text>
+
+    <!-- Explicit Unpack Controls -->
+    <rect x="14" y="146" width="236" height="84" rx="8" fill="#0c2d48" stroke="#0ea5e9" stroke-width="1.2" />
+    <text x="132" y="165" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" font-weight="700" fill="#f0f9ff">
+      Unpack Controls (--unpack, 1.17+)
+    </text>
+    <text x="132" y="183" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" fill="#bae6fd">
+      --unpack=false keeps local tar as file
+    </text>
+    <text x="132" y="200" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" fill="#bae6fd">
+      --unpack=true extracts remote HTTP tar
+    </text>
+    <text x="132" y="217" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#94a3b8">
+      Validates tar headers (sanitizes ../ members)
+    </text>
+
+    <!-- Metadata Processing -->
+    <rect x="14" y="240" width="236" height="74" rx="8" fill="#172554" stroke="#3b82f6" stroke-width="1.2" />
+    <text x="132" y="259" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" font-weight="700" fill="#eff6ff">
+      Ownership &amp; Mode Rules
+    </text>
+    <text x="132" y="276" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#dbeafe">
+      Extracted tar keeps member UID/GID &amp; mode
+    </text>
+    <text x="132" y="292" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#93c5fd">
+      --chown sets UID:GID on members &amp; files
+    </text>
+    <text x="132" y="307" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#fef08a">
+      --chmod applies to files (not tar members)
+    </text>
+
+    <!-- Cache Behavior -->
+    <rect x="14" y="324" width="236" height="68" rx="8" fill="url(#coreGrad)" stroke="#38bdf8" stroke-width="1.5" />
+    <text x="132" y="343" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="700" fill="#ffffff">
+      Source &amp; Layer Cache Evaluation
+    </text>
+    <text x="132" y="360" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#e0f2fe">
+      HTTP checks remote bytes (Last-Modified ignored)
+    </text>
+    <text x="132" y="376" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#fef08a">
+      --link (1.4+) emits independent rebased layer
+    </text>
+  </g>
+
+  <!-- Connectors Col 2 -> Col 3 -->
+  <path d="M 618 220 L 650 205" fill="none" stroke="#34d399" stroke-width="2" marker-end="url(#arrowEmerald)" />
+  <path d="M 618 355 L 650 355" fill="none" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrowSky)" />
+
+  <!-- COLUMN 3: DESTINATION ROOTFS -->
+  <g transform="translate(652, 74)">
+    <rect width="282" height="404" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="14" y="12" width="190" height="22" rx="6" fill="#065f46" opacity="0.55" />
+    <text x="109" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#a7f3d0">
+      3. DESTINATION ROOTFS LAYER
+    </text>
+
+    <!-- WORKDIR Anchoring -->
+    <rect x="14" y="44" width="254" height="106" rx="8" fill="#064e3b" stroke="#10b981" stroke-width="1.2" />
+    <text x="141" y="64" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" font-weight="700" fill="#ecfdf5">
+      Destination Resolution
+    </text>
+    <text x="141" y="82" text-anchor="middle" font-family="system-ui, monospace" font-size="10" fill="#6ee7b7">
+      Relative &lt;dest&gt; -&gt; anchored by WORKDIR
+    </text>
+    <text x="141" y="99" text-anchor="middle" font-family="system-ui, monospace" font-size="10" fill="#6ee7b7">
+      Absolute &lt;dest&gt; -&gt; anchored at /
+    </text>
+    <text x="141" y="117" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" fill="#d1fae5">
+      Trailing / places inside directory
+    </text>
+    <text x="141" y="134" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#a7f3d0">
+      HTTP URL without filename -&gt; URL basename
+    </text>
+
+    <!-- Extracted vs Literal Output -->
+    <rect x="14" y="162" width="254" height="108" rx="8" fill="#0f2942" stroke="#0ea5e9" stroke-width="1.2" />
+    <text x="141" y="182" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" font-weight="700" fill="#f0f9ff">
+      Filesystem Merge &amp; Conflicts
+    </text>
+    <text x="141" y="200" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" fill="#bae6fd">
+      Unpacked tar directories merge into &lt;dest&gt;
+    </text>
+    <text x="141" y="217" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" fill="#bae6fd">
+      Pre-existing &lt;dest&gt; dir retains own UID/GID
+    </text>
+    <text x="141" y="234" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" fill="#bae6fd">
+      Matching files overwritten file-by-file
+    </text>
+    <text x="141" y="251" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#fda4af">
+      Extracting onto regular file fails build
+    </text>
+
+    <!-- Unsupported / Boundary Notes -->
+    <rect x="14" y="282" width="254" height="110" rx="8" fill="#1e293b" stroke="#64748b" stroke-width="1.2" />
+    <text x="141" y="302" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" font-weight="700" fill="#f8fafc">
+      Scope Boundaries &amp; Exclusions
+    </text>
+    <text x="141" y="320" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" fill="#fda4af">
+      No --from or --parents (use COPY)
+    </text>
+    <text x="141" y="338" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" fill="#cbd5e1">
+      --exclude skips context files, not tar members
+    </text>
+    <text x="141" y="356" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" fill="#cbd5e1">
+      Untrusted tar: watch symlinks &amp; bloat
+    </text>
+    <text x="141" y="374" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#94a3b8">
+      Prefer RUN curl + verify + clean when unsure
+    </text>
+  </g>
+
+  <!-- Footer Note -->
+  <rect x="26" y="490" width="908" height="44" rx="8" fill="#111827" stroke="#1f2937" stroke-width="1" />
+  <text x="480" y="509" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="600" fill="#e2e8f0">
+    Engineering Principle: Use COPY for straightforward file/stage copying; reserve ADD for intentional archive extraction or verified remote fetches.
+  </text>
+  <text x="480" y="525" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" fill="#94a3b8">
+    Local tar detection inspects content bytes; remote HTTP defaults to 0600 literal download unless --chmod or --unpack=true is supplied.
+  </text>
+</svg>
