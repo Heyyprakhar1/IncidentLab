@@ -1,0 +1,336 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 620" width="100%" height="100%" role="img" aria-labelledby="svg-title svg-desc">
+  <title id="svg-title">ENTRYPOINT Initialization, Argument Resolution, Dispatch, and Process Replacement Lifecycle</title>
+  <desc id="svg-desc">Architectural lifecycle of Dockerfile ENTRYPOINT from build-time Config.Entrypoint and runtime --entrypoint/positional resolution, through entrypoint wrapper pre-flight validation, idempotent setup, and failure exits, to conditional command dispatch diverging into exec "$@" process replacement versus a persistent shell wrapper, and resulting runtime signal, exit code, and security properties.</desc>
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b0f19" />
+      <stop offset="100%" stop-color="#111827" />
+    </linearGradient>
+    <filter id="dropShadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000000" flood-opacity="0.45" />
+    </filter>
+    <marker id="arrowIndigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#818cf8" />
+    </marker>
+    <marker id="arrowSky" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
+    </marker>
+    <marker id="arrowAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24" />
+    </marker>
+    <marker id="arrowEmerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399" />
+    </marker>
+    <marker id="arrowRose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#fb7185" />
+    </marker>
+  </defs>
+
+  <!-- Canvas Background -->
+  <rect width="1000" height="620" rx="16" fill="url(#bgGrad)" stroke="#1f2937" stroke-width="1.5" />
+
+  <!-- Title & Subtitle -->
+  <text x="500" y="34" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="19" font-weight="700" fill="#f8fafc" letter-spacing="0.2">
+    ENTRYPOINT Initialization, Dispatch &amp; Process Replacement Architecture
+  </text>
+  <text x="500" y="54" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" fill="#cbd5e1">
+    Separating build-time configuration, wrapper validation &amp; fail-fast exits, safe dispatch, and exec "$@" PID 1 handoff
+  </text>
+
+  <!-- COLUMN 1: CONFIGURATION & RUNTIME RESOLUTION -->
+  <g transform="translate(20, 72)">
+    <rect width="222" height="458" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="12" y="12" width="198" height="22" rx="6" fill="#4338ca" opacity="0.5" />
+    <text x="111" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.2" font-weight="700" fill="#c7d2fe">
+      1. CONFIG &amp; RESOLUTION
+    </text>
+
+    <!-- Dockerfile Config -->
+    <rect x="12" y="46" width="198" height="148" rx="8" fill="#1e1b4b" stroke="#6366f1" stroke-width="1.2" />
+    <text x="111" y="65" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#e0e7ff">
+      Build-Time Image Config
+    </text>
+    <text x="111" y="85" text-anchor="middle" font-family="system-ui, monospace" font-size="9" fill="#c7d2fe">
+      ENTRYPOINT ["/ep.sh"]
+    </text>
+    <text x="111" y="102" text-anchor="middle" font-family="system-ui, monospace" font-size="9" fill="#c7d2fe">
+      CMD ["serve"]
+    </text>
+    <text x="111" y="120" text-anchor="middle" font-family="system-ui, monospace" font-size="9" fill="#fde68a">
+      Clear: ENTRYPOINT [] -&gt; null
+    </text>
+    <text x="111" y="142" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#94a3b8">
+      Writes Config.Entrypoint only
+    </text>
+    <text x="111" y="157" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#94a3b8">
+      (empty_layer=true, zero diff tar);
+    </text>
+    <text x="111" y="172" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#94a3b8">
+      New ENTRYPOINT resets base CMD
+    </text>
+
+    <path d="M 111 194 L 111 220" fill="none" stroke="#818cf8" stroke-width="2" marker-end="url(#arrowIndigo)" />
+
+    <!-- Runtime Resolution -->
+    <rect x="12" y="224" width="198" height="220" rx="8" fill="#0f2942" stroke="#0284c7" stroke-width="1.2" />
+    <text x="111" y="244" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#e0f2fe">
+      Runtime CLI / Orchestrator
+    </text>
+    <text x="111" y="266" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#bae6fd">
+      Default: EP + CMD -&gt; argv
+    </text>
+    <text x="111" y="286" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#7dd3fc">
+      run IMG arg...: keeps EP, sets $@
+    </text>
+    <text x="111" y="308" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#fde68a">
+      --entrypoint X: clears image CMD
+    </text>
+    <text x="111" y="325" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#fde68a">
+      --entrypoint "": clears EP at run
+    </text>
+    <text x="111" y="350" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#cbd5e1">
+      Shell-form EP bakes /bin/sh -c;
+    </text>
+    <text x="111" y="365" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#cbd5e1">
+      CMD/CLI args go to $0, $1, $@
+    </text>
+    <text x="111" y="392" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#cbd5e1">
+      Compose entrypoint / K8s command
+    </text>
+    <text x="111" y="407" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#cbd5e1">
+      override image ENTRYPOINT+CMD
+    </text>
+    <text x="111" y="428" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#fda4af">
+      EP is a default, not a security wall
+    </text>
+  </g>
+
+  <!-- Connector 1 -> 2 -->
+  <path d="M 242 290 L 262 175" fill="none" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrowSky)" />
+
+  <!-- COLUMN 2: ENTRYPOINT INITIALIZATION & FAILURES -->
+  <g transform="translate(266, 72)">
+    <rect width="222" height="458" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="12" y="12" width="198" height="22" rx="6" fill="#0369a1" opacity="0.55" />
+    <text x="111" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.2" font-weight="700" fill="#bae6fd">
+      2. ENTRYPOINT INIT SCRIPT
+    </text>
+
+    <!-- Init Validation & Prep -->
+    <rect x="12" y="46" width="198" height="214" rx="8" fill="#0c4a6e" stroke="#0284c7" stroke-width="1.3" />
+    <text x="111" y="65" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#f0f9ff">
+      Pre-Exec Validation &amp; Setup
+    </text>
+    <text x="111" y="87" text-anchor="middle" font-family="system-ui, monospace" font-size="9" fill="#7dd3fc">
+      #!/bin/sh | chmod +x | LF
+    </text>
+    <text x="111" y="106" text-anchor="middle" font-family="system-ui, monospace" font-size="9" fill="#7dd3fc">
+      set -eu (fail fast on errors)
+    </text>
+    <text x="111" y="130" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#e0f2fe">
+      1. Validate required env safely
+    </text>
+    <text x="111" y="148" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#e0f2fe">
+      2. Render config into writable path
+    </text>
+    <text x="111" y="166" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#e0f2fe">
+      3. Idempotent checks across restarts
+    </text>
+    <text x="111" y="184" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#e0f2fe">
+      4. Respect non-root USER perms
+    </text>
+    <text x="111" y="210" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#fde68a">
+      Do not spawn stray background jobs
+    </text>
+    <text x="111" y="227" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#fde68a">
+      or leak secrets to stderr / argv
+    </text>
+    <text x="111" y="246" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#6ee7b7">
+      All checks OK -&gt; advance to dispatch
+    </text>
+
+    <path d="M 111 260 L 111 286" fill="none" stroke="#fb7185" stroke-width="2" marker-end="url(#arrowRose)" />
+    <text x="148" y="277" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" font-weight="600" fill="#fda4af">
+      On failure
+    </text>
+
+    <!-- Initialization Failure Paths -->
+    <rect x="12" y="290" width="198" height="154" rx="8" fill="#4c0519" stroke="#f43f5e" stroke-width="1.2" />
+    <text x="111" y="309" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.8" font-weight="700" fill="#fecdd3">
+      Initialization Failure Paths
+    </text>
+    <text x="111" y="330" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#fda4af">
+      Missing +x mode -&gt; exit 126
+    </text>
+    <text x="111" y="348" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#fda4af">
+      Bad #! / CRLF / no #! -&gt; 255 (runc)
+    </text>
+    <text x="111" y="366" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#fda4af">
+      Missing env / write perm -&gt; exit !=0
+    </text>
+    <text x="111" y="388" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#fecdd3">
+      Fails BEFORE app launch; container
+    </text>
+    <text x="111" y="403" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#fecdd3">
+      stops unless script exits early 0
+    </text>
+    <text x="111" y="424" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" fill="#94a3b8">
+      (No app without exec/foreground!)
+    </text>
+  </g>
+
+  <!-- Connector 2 -> 3 (Init OK) -->
+  <path d="M 488 180 L 508 135" fill="none" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrowSky)" />
+
+  <!-- COLUMN 3: DISPATCH & EXEC BRANCH -->
+  <g transform="translate(512, 72)">
+    <rect width="222" height="458" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="12" y="12" width="198" height="22" rx="6" fill="#0f766e" opacity="0.55" />
+    <text x="111" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.2" font-weight="700" fill="#99f6e4">
+      3. DISPATCH &amp; EXEC HANDOFF
+    </text>
+
+    <!-- Conditional Dispatch -->
+    <rect x="12" y="46" width="198" height="148" rx="8" fill="#1e293b" stroke="#38bdf8" stroke-width="1.2" />
+    <text x="111" y="65" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#e0f2fe">
+      Conditional Command Dispatch
+    </text>
+    <text x="111" y="85" text-anchor="middle" font-family="system-ui, monospace" font-size="8.8" fill="#7dd3fc">
+      case "${1:-}" in  # safe w/ set -u
+    </text>
+    <text x="111" y="103" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#e2e8f0">
+      serve -&gt; start primary app binary
+    </text>
+    <text x="111" y="120" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#e2e8f0">
+      check / admin -&gt; run task &amp; exit
+    </text>
+    <text x="111" y="137" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#e2e8f0">
+      *) fallback -&gt; arbitrary "$@"
+    </text>
+    <text x="111" y="159" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#6ee7b7">
+      Always quote "$@" (preserves args)
+    </text>
+    <text x="111" y="176" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#fca5a5">
+      Avoid "$*" / eval on untrusted args
+    </text>
+
+    <!-- Branch arrows -->
+    <path d="M 111 194 L 111 220" fill="none" stroke="#34d399" stroke-width="2" marker-end="url(#arrowEmerald)" />
+    <path d="M 48 194 L 48 332" fill="none" stroke="#fbbf24" stroke-width="1.8" stroke-dasharray="4,3" marker-end="url(#arrowAmber)" />
+
+    <!-- Preferred Path: exec "$@" -->
+    <rect x="12" y="224" width="198" height="92" rx="8" fill="#064e3b" stroke="#10b981" stroke-width="1.3" />
+    <text x="111" y="244" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.8" font-weight="700" fill="#ecfdf5">
+      exec "$@" (Process Replace)
+    </text>
+    <text x="111" y="264" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#a7f3d0">
+      Shell calls execve(); app replaces
+    </text>
+    <text x="111" y="280" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#a7f3d0">
+      sh directly at container PID 1
+    </text>
+    <text x="111" y="298" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#6ee7b7">
+      App gets intact argv &amp; ExitCode
+    </text>
+
+    <!-- Alternative Path: Persistent Wrapper -->
+    <rect x="12" y="336" width="198" height="108" rx="8" fill="#451a03" stroke="#f59e0b" stroke-width="1.2" />
+    <text x="111" y="356" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#fef3c7">
+      Persistent Wrapper (No exec)
+    </text>
+    <text x="111" y="376" text-anchor="middle" font-family="system-ui, monospace" font-size="8.8" fill="#fde68a">
+      "$@" ; post_step   # sh stays PID 1
+    </text>
+    <text x="111" y="396" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#fde68a">
+      /bin/sh remains PID 1 parent;
+    </text>
+    <text x="111" y="412" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#fde68a">
+      target app runs as child PID &gt; 1
+    </text>
+    <text x="111" y="430" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" fill="#fca5a5">
+      Not equivalent unless tail-exec runs!
+    </text>
+  </g>
+
+  <!-- Connectors 3 -> 4 -->
+  <path d="M 734 270 L 754 150" fill="none" stroke="#34d399" stroke-width="2" marker-end="url(#arrowEmerald)" />
+  <path d="M 734 390 L 754 310" fill="none" stroke="#fbbf24" stroke-width="2" marker-end="url(#arrowAmber)" />
+
+  <!-- COLUMN 4: RUNTIME LIFECYCLE & SECURITY -->
+  <g transform="translate(758, 72)">
+    <rect width="222" height="458" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="12" y="12" width="198" height="22" rx="6" fill="#065f46" opacity="0.55" />
+    <text x="111" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.2" font-weight="700" fill="#a7f3d0">
+      4. LIFECYCLE &amp; SECURITY
+    </text>
+
+    <!-- Outcome of exec "$@" -->
+    <rect x="12" y="46" width="198" height="148" rx="8" fill="#064e3b" stroke="#10b981" stroke-width="1.2" />
+    <text x="111" y="65" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.8" font-weight="700" fill="#ecfdf5">
+      Direct App Execution (exec)
+    </text>
+    <text x="111" y="86" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#a7f3d0">
+      Signals reach app directly (needs
+    </text>
+    <text x="111" y="102" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#a7f3d0">
+      app SIGTERM handler under PID 1)
+    </text>
+    <text x="111" y="124" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#fde68a">
+      Neither exec nor --init guarantees
+    </text>
+    <text x="111" y="140" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#fde68a">
+      timely cleanup (verify via logs)
+    </text>
+    <text x="111" y="162" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#6ee7b7">
+      App exit code N propagates cleanly
+    </text>
+    <text x="111" y="179" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" fill="#94a3b8">
+      See Ch 06 for pid_namespaces rules
+    </text>
+
+    <!-- Outcome of persistent wrapper -->
+    <rect x="12" y="210" width="198" height="118" rx="8" fill="#451a03" stroke="#f59e0b" stroke-width="1.2" />
+    <text x="111" y="229" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.8" font-weight="700" fill="#fef3c7">
+      Persistent Wrapper Risks
+    </text>
+    <text x="111" y="250" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#fde68a">
+      Unforwarded SIGTERM stalls stop
+    </text>
+    <text x="111" y="268" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#fca5a5">
+      Escalates to SIGKILL (exit ~137)
+    </text>
+    <text x="111" y="288" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#fde68a">
+      Wrapper must trap/wait OR use --init
+    </text>
+    <text x="111" y="306" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#fde68a">
+      Must also propagate child exit status
+    </text>
+
+    <!-- Security Hygiene -->
+    <rect x="12" y="344" width="198" height="100" rx="8" fill="#1e1b4b" stroke="#818cf8" stroke-width="1.2" />
+    <text x="111" y="363" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#e0e7ff">
+      Hardening &amp; Hygiene Rules
+    </text>
+    <text x="111" y="384" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#c7d2fe">
+      exec "$@" != input validation
+    </text>
+    <text x="111" y="401" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#c7d2fe">
+      Avoid eval / sh -c "$UNTRUSTED"
+    </text>
+    <text x="111" y="418" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#fda4af">
+      Never pass secrets in CMD / argv
+    </text>
+    <text x="111" y="434" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#94a3b8">
+      Drop root via USER when possible
+    </text>
+  </g>
+
+  <!-- Footer -->
+  <rect x="20" y="546" width="960" height="54" rx="8" fill="#111827" stroke="#1f2937" stroke-width="1" />
+  <text x="500" y="568" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="600" fill="#e2e8f0">
+    Engineering Principle: Entrypoint scripts validate config &amp; run idempotent setup cleanly, then replace themselves at PID 1 with exec "$@".
+  </text>
+  <text x="500" y="587" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" fill="#94a3b8">
+    Use exec form ENTRYPOINT ["/ep.sh"] so runtime args reach "$@" directly; treat ENTRYPOINT as startup behavior rather than a security boundary.
+  </text>
+</svg>
