@@ -1,0 +1,231 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 550" width="100%" height="100%" role="img" aria-labelledby="svg-title svg-desc">
+  <title id="svg-title">Docker COPY Instruction Data Flow and Layer Architecture</title>
+  <desc id="svg-desc">Architectural diagram showing the three COPY input planes (default build context filtered by .dockerignore, build stages and external images without .dockerignore filtering, and BuildKit named contexts), COPY path and metadata processing (--chown, --chmod, --link, cache evaluation ignoring mtime), and target stage rootfs placement via WORKDIR-anchored relative paths or absolute paths.</desc>
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b0f19" />
+      <stop offset="100%" stop-color="#111827" />
+    </linearGradient>
+    <linearGradient id="layerGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0284c7" />
+      <stop offset="100%" stop-color="#0369a1" />
+    </linearGradient>
+    <filter id="dropShadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000000" flood-opacity="0.5" />
+    </filter>
+    <marker id="arrowSky" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
+    </marker>
+    <marker id="arrowIndigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#818cf8" />
+    </marker>
+    <marker id="arrowAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24" />
+    </marker>
+    <marker id="arrowEmerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399" />
+    </marker>
+  </defs>
+
+  <!-- Canvas Background -->
+  <rect width="960" height="550" rx="16" fill="url(#bgGrad)" stroke="#1f2937" stroke-width="1.5" />
+
+  <!-- Header -->
+  <text x="480" y="36" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="20" font-weight="700" fill="#f8fafc" letter-spacing="0.4">
+    Architectural Data Flow: The Dockerfile COPY Instruction
+  </text>
+  <text x="480" y="58" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" fill="#cbd5e1">
+    Source isolation, metadata transformation, cacheable diff layers, and WORKDIR-anchored destination resolution
+  </text>
+
+  <!-- COLUMN 1: INPUT PLANES -->
+  <g transform="translate(30, 80)">
+    <rect width="275" height="390" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="14" y="14" width="160" height="24" rx="6" fill="#4338ca" opacity="0.45" />
+    <text x="94" y="30" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#c7d2fe">
+      1. INPUT SOURCE PLANES
+    </text>
+
+    <!-- Source 1: Default Build Context -->
+    <rect x="14" y="50" width="247" height="122" rx="8" fill="#1e1b4b" stroke="#6366f1" stroke-width="1.2" />
+    <text x="137" y="70" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" font-weight="700" fill="#e0e7ff">
+      Default Build Context
+    </text>
+    <text x="137" y="86" text-anchor="middle" font-family="system-ui, monospace" font-size="10.5" fill="#a5b4fc">
+      COPY &lt;src&gt; &lt;dest&gt;
+    </text>
+    <rect x="26" y="96" width="223" height="32" rx="6" fill="#312e81" stroke="#818cf8" stroke-width="1" />
+    <text x="137" y="110" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="600" fill="#fef08a">
+      Filtered by root .dockerignore
+    </text>
+    <text x="137" y="123" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#cbd5e1">
+      Applied before COPY reads context
+    </text>
+    <text x="137" y="159" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" fill="#cbd5e1">
+      Source paths scoped to context root /
+    </text>
+
+    <!-- Source 2: Build Stage / External Image -->
+    <rect x="14" y="186" width="247" height="92" rx="8" fill="#0f2942" stroke="#0284c7" stroke-width="1.2" />
+    <text x="137" y="206" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" font-weight="700" fill="#e0f2fe">
+      Build Stage or OCI Image
+    </text>
+    <text x="137" y="222" text-anchor="middle" font-family="system-ui, monospace" font-size="10.5" fill="#7dd3fc">
+      COPY --from=&lt;stage|image&gt;
+    </text>
+    <text x="137" y="244" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" fill="#bae6fd">
+      Bypasses .dockerignore completely
+    </text>
+    <text x="137" y="262" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" fill="#94a3b8">
+      Reads source rootfs / (ignores stage WORKDIR)
+    </text>
+
+    <!-- Source 3: Named Context -->
+    <rect x="14" y="292" width="247" height="84" rx="8" fill="#272011" stroke="#d97706" stroke-width="1.2" />
+    <text x="137" y="312" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" font-weight="700" fill="#fef3c7">
+      Named Context (BuildKit)
+    </text>
+    <text x="137" y="328" text-anchor="middle" font-family="system-ui, monospace" font-size="10" fill="#fcd34d">
+      --build-context &lt;name&gt;=&lt;src&gt;
+    </text>
+    <text x="137" y="347" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" fill="#fde68a">
+      Referenced via COPY --from=&lt;name&gt;
+    </text>
+    <text x="137" y="363" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#cbd5e1">
+      Independent source (own .dockerignore if local)
+    </text>
+  </g>
+
+  <!-- Connectors Col 1 -> Col 2 -->
+  <path d="M 305 190 L 343 215" fill="none" stroke="#818cf8" stroke-width="2" marker-end="url(#arrowIndigo)" />
+  <path d="M 305 312 L 343 285" fill="none" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrowSky)" />
+  <path d="M 305 414 L 343 345" fill="none" stroke="#fbbf24" stroke-width="2" marker-end="url(#arrowAmber)" />
+
+  <!-- COLUMN 2: COPY ENGINE & LAYER CACHE -->
+  <g transform="translate(345, 80)">
+    <rect width="270" height="390" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="14" y="14" width="185" height="24" rx="6" fill="#0369a1" opacity="0.45" />
+    <text x="106" y="30" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#bae6fd">
+      2. COPY ENGINE &amp; CACHE
+    </text>
+
+    <!-- Path & Glob Resolution -->
+    <rect x="14" y="50" width="242" height="94" rx="8" fill="#0c2d48" stroke="#0284c7" stroke-width="1.2" />
+    <text x="135" y="70" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" font-weight="700" fill="#f0f9ff">
+      Path &amp; Glob Evaluation
+    </text>
+    <text x="135" y="88" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" fill="#bae6fd">
+      Go filepath.Match (*, ?, [...]) — no shell
+    </text>
+    <text x="135" y="106" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" fill="#bae6fd">
+      Directory src copies contents, not folder name
+    </text>
+    <text x="135" y="124" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" fill="#7dd3fc">
+      Flags: --exclude, --parents (BuildKit)
+    </text>
+
+    <!-- Ownership & Mode Metadata -->
+    <rect x="14" y="158" width="242" height="96" rx="8" fill="#172554" stroke="#3b82f6" stroke-width="1.2" />
+    <text x="135" y="178" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" font-weight="700" fill="#eff6ff">
+      Metadata &amp; Mode Assignment
+    </text>
+    <text x="135" y="196" text-anchor="middle" font-family="system-ui, monospace" font-size="10" fill="#93c5fd">
+      Default UID/GID 0:0 (ignores active USER)
+    </text>
+    <text x="135" y="214" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" fill="#dbeafe">
+      --chown: target /etc/passwd or UID:GID
+    </text>
+    <text x="135" y="232" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" fill="#dbeafe">
+      --chmod: atomic permissions (BuildKit)
+    </text>
+
+    <!-- Cacheable Layer Output -->
+    <rect x="14" y="268" width="242" height="108" rx="8" fill="url(#layerGrad)" stroke="#38bdf8" stroke-width="1.5" />
+    <text x="135" y="289" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" font-weight="700" fill="#ffffff">
+      Cache Evaluation &amp; Diff Layer
+    </text>
+    <text x="135" y="308" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" fill="#e0f2fe">
+      Checksums file bytes, mode, uid/gid, dest
+    </text>
+    <text x="135" y="325" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="600" fill="#fef08a">
+      File mtime alone does NOT bust cache
+    </text>
+    <text x="135" y="344" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" fill="#bae6fd">
+      --link (1.4+): parent-less rebased layer
+    </text>
+    <text x="135" y="361" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" fill="#e0f2fe">
+      Hit: reuse layer | Miss: emit new diff layer
+    </text>
+  </g>
+
+  <!-- Connectors Col 2 -> Col 3 -->
+  <path d="M 615 260 L 653 215" fill="none" stroke="#34d399" stroke-width="2" marker-end="url(#arrowEmerald)" />
+  <path d="M 615 340 L 653 335" fill="none" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrowSky)" />
+
+  <!-- COLUMN 3: TARGET STAGE ROOTFS -->
+  <g transform="translate(655, 80)">
+    <rect width="275" height="390" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="14" y="14" width="175" height="24" rx="6" fill="#065f46" opacity="0.55" />
+    <text x="101" y="30" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#a7f3d0">
+      3. TARGET STAGE ROOTFS
+    </text>
+
+    <!-- Relative Destination + WORKDIR -->
+    <rect x="14" y="50" width="247" height="122" rx="8" fill="#064e3b" stroke="#10b981" stroke-width="1.2" />
+    <text x="137" y="70" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" font-weight="700" fill="#ecfdf5">
+      Relative Destination (via WORKDIR)
+    </text>
+    <text x="137" y="88" text-anchor="middle" font-family="system-ui, monospace" font-size="10.5" fill="#6ee7b7">
+      WORKDIR /app + COPY src/ ./src/
+    </text>
+    <rect x="26" y="100" width="223" height="34" rx="6" fill="#047857" stroke="#34d399" stroke-width="1" />
+    <text x="137" y="115" text-anchor="middle" font-family="system-ui, monospace" font-size="10.5" fill="#ffffff">
+      Resolves to: /app/src/...
+    </text>
+    <text x="137" y="128" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#d1fae5">
+      Anchored by Config.WorkingDir
+    </text>
+    <text x="137" y="156" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" fill="#a7f3d0">
+      Missing parent dirs created automatically
+    </text>
+
+    <!-- Absolute Destination -->
+    <rect x="14" y="186" width="247" height="84" rx="8" fill="#0f2942" stroke="#0ea5e9" stroke-width="1.2" />
+    <text x="137" y="206" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" font-weight="700" fill="#f0f9ff">
+      Absolute Destination
+    </text>
+    <text x="137" y="224" text-anchor="middle" font-family="system-ui, monospace" font-size="10.5" fill="#7dd3fc">
+      COPY bin /usr/local/bin/
+    </text>
+    <text x="137" y="244" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" fill="#bae6fd">
+      Ignores WORKDIR; resolves from root /
+    </text>
+    <text x="137" y="260" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#94a3b8">
+      Trailing / enforces directory placement
+    </text>
+
+    <!-- Merge & Layer Immutability -->
+    <rect x="14" y="284" width="247" height="92" rx="8" fill="#1e293b" stroke="#64748b" stroke-width="1.2" />
+    <text x="137" y="304" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" font-weight="700" fill="#f8fafc">
+      Layer Stacking &amp; Security
+    </text>
+    <text x="137" y="322" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" fill="#cbd5e1">
+      Directories merge; files overwrite on conflict
+    </text>
+    <text x="137" y="339" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" fill="#fda4af">
+      Later RUN rm cannot erase prior layer data
+    </text>
+    <text x="137" y="357" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" fill="#94a3b8">
+      Use --mount=type=secret for credentials
+    </text>
+  </g>
+
+  <!-- Footer Note -->
+  <rect x="30" y="486" width="900" height="44" rx="8" fill="#111827" stroke="#1f2937" stroke-width="1" />
+  <text x="480" y="505" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="600" fill="#e2e8f0">
+    Architectural Invariant: Input filtering differs by plane (.dockerignore applies to default build context, NOT to --from stages/images).
+  </text>
+  <text x="480" y="521" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" fill="#94a3b8">
+    WORKDIR anchors relative destination paths only; source paths always resolve from their respective context or stage root.
+  </text>
+</svg>
