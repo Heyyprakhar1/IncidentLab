@@ -1,0 +1,341 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 620" width="100%" height="100%" role="img" aria-labelledby="svg-title svg-desc">
+  <title id="svg-title">Dockerfile LABEL Metadata Lifecycle, Image Identity, Inheritance, Runtime Overrides, and Operational Inspection</title>
+  <desc id="svg-desc">Four-column architectural diagram explaining the Dockerfile LABEL lifecycle: (1) Dockerfile LABEL syntax, ARG/ENV substitution, CLI --label inputs, and deprecated MAINTAINER; (2) OCI config.Labels, empty_layer history, config and manifest digests versus identical filesystem diff_ids, and BuildKit cache separation; (3) base-image and multi-stage inheritance versus container creation-time overrides leaving source images immutable; and (4) OCI org.opencontainers.image.* standards, annotation placement versus config labels, filtering, and security hygiene.</desc>
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b0f19" />
+      <stop offset="100%" stop-color="#111827" />
+    </linearGradient>
+    <filter id="dropShadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000000" flood-opacity="0.45" />
+    </filter>
+    <marker id="arrowIndigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#818cf8" />
+    </marker>
+    <marker id="arrowSky" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
+    </marker>
+    <marker id="arrowAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24" />
+    </marker>
+    <marker id="arrowEmerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399" />
+    </marker>
+  </defs>
+
+  <!-- Canvas Background -->
+  <rect width="1000" height="620" rx="16" fill="url(#bgGrad)" stroke="#1f2937" stroke-width="1.5" />
+
+  <!-- Title & Subtitle -->
+  <text x="500" y="34" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="18.5" font-weight="700" fill="#f8fafc" letter-spacing="0.2">
+    LABEL Metadata, Image Identity, Stage Inheritance &amp; Operational Traceability
+  </text>
+  <text x="500" y="54" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#cbd5e1">
+    Dockerfile &amp; CLI inputs, OCI config.Labels vs. manifest annotations, filesystem diff_ids isolation, and runtime immutability
+  </text>
+
+  <!-- COLUMN 1: BUILD INPUTS & SYNTAX -->
+  <g transform="translate(20, 72)">
+    <rect width="222" height="458" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="12" y="12" width="198" height="22" rx="6" fill="#4338ca" opacity="0.55" />
+    <text x="111" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#c7d2fe">
+      1. DECLARATION &amp; BUILD INPUTS
+    </text>
+
+    <!-- Dockerfile LABEL Syntax -->
+    <rect x="12" y="46" width="198" height="222" rx="8" fill="#1e1b4b" stroke="#6366f1" stroke-width="1.2" />
+    <text x="111" y="65" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.8" font-weight="700" fill="#e0e7ff">
+      Dockerfile LABEL &amp; Expansion
+    </text>
+    <text x="111" y="85" text-anchor="middle" font-family="system-ui, monospace" font-size="8.4" fill="#c7d2fe">
+      LABEL k1=v1 k2="hello world" \
+    </text>
+    <text x="111" y="100" text-anchor="middle" font-family="system-ui, monospace" font-size="8.4" fill="#c7d2fe">
+      ver="$APP_VER" flag=true
+    </text>
+    <text x="111" y="122" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.3" fill="#6ee7b7">
+      All values stored as JSON strings
+    </text>
+    <text x="111" y="139" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.3" fill="#e0e7ff">
+      Duplicate keys overwrite prior value
+    </text>
+    <text x="111" y="159" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.3" fill="#7dd3fc">
+      "$VAR" expands ARG/ENV; '$VAR' or
+    </text>
+    <text x="111" y="173" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.3" fill="#7dd3fc">
+      \$VAR stays literal (UndefinedVar warn)
+    </text>
+    <text x="111" y="194" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#fde68a">
+      \ joins lines; raw newline inside "..."
+    </text>
+    <text x="111" y="208" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#fca5a5">
+      causes a Dockerfile parse error
+    </text>
+    <text x="111" y="232" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.3" fill="#cbd5e1">
+      Not runtime ENV; does not alter files
+    </text>
+    <text x="111" y="248" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#94a3b8">
+      Deprecated MAINTAINER -&gt; Author only
+    </text>
+
+    <path d="M 111 268 L 111 294" fill="none" stroke="#818cf8" stroke-width="2" marker-end="url(#arrowIndigo)" />
+
+    <!-- Build CLI Overrides -->
+    <rect x="12" y="298" width="198" height="146" rx="8" fill="#451a03" stroke="#f59e0b" stroke-width="1.2" />
+    <text x="111" y="317" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.6" font-weight="700" fill="#fef3c7">
+      CI / Build CLI Overrides
+    </text>
+    <text x="111" y="338" text-anchor="middle" font-family="system-ui, monospace" font-size="8.2" fill="#fde68a">
+      --build-arg GIT_SHA=abc123
+    </text>
+    <text x="111" y="354" text-anchor="middle" font-family="system-ui, monospace" font-size="8.2" fill="#fde68a">
+      --label key=cli_override
+    </text>
+    <text x="111" y="376" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.3" fill="#6ee7b7">
+      CLI --label overrides Dockerfile key
+    </text>
+    <text x="111" y="391" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.3" fill="#6ee7b7">
+      (last repeated --label wins)
+    </text>
+    <text x="111" y="413" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#fca5a5">
+      Volatile timestamps in LABEL change
+    </text>
+    <text x="111" y="427" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#fca5a5">
+      config digest &amp; manifest digest
+    </text>
+  </g>
+
+  <!-- Connector 1 -> 2 -->
+  <path d="M 242 190 L 262 165" fill="none" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrowSky)" />
+
+  <!-- COLUMN 2: IMAGE CONFIG, IDENTITY & CACHE -->
+  <g transform="translate(266, 72)">
+    <rect width="222" height="458" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="12" y="12" width="198" height="22" rx="6" fill="#0369a1" opacity="0.55" />
+    <text x="111" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#bae6fd">
+      2. CONFIG, IDENTITY &amp; CACHE
+    </text>
+
+    <!-- Image Config vs Filesystem -->
+    <rect x="12" y="46" width="198" height="222" rx="8" fill="#0c4a6e" stroke="#0284c7" stroke-width="1.3" />
+    <text x="111" y="65" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.8" font-weight="700" fill="#f0f9ff">
+      Image Config vs. Rootfs
+    </text>
+    <text x="111" y="86" text-anchor="middle" font-family="system-ui, monospace" font-size="8.4" fill="#7dd3fc">
+      .Config.Labels / OCI config.Labels
+    </text>
+    <text x="111" y="103" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.3" fill="#6ee7b7">
+      empty_layer: true (0 new diff_ids)
+    </text>
+    <text x="111" y="125" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.3" fill="#e0f2fe">
+      Changing LABEL alters:
+    </text>
+    <text x="111" y="140" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.3" fill="#fde68a">
+      Config digest -&gt; Manifest digest
+    </text>
+    <text x="111" y="155" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#fde68a">
+      -&gt; OCI index digest (.Id on 29.1.3)
+    </text>
+    <text x="111" y="177" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.3" fill="#a7f3d0">
+      Observed unchanged layers:
+    </text>
+    <text x="111" y="192" text-anchor="middle" font-family="system-ui, monospace" font-size="8" fill="#a7f3d0">
+      rootfs.diff_ids &amp; gzip layer blobs
+    </text>
+    <text x="111" y="216" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#fda4af" font-weight="600">
+      Config Labels != Manifest Annotations
+    </text>
+    <text x="111" y="232" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" fill="#fecdd3">
+      Same org.opencontainers.image.* keys,
+    </text>
+    <text x="111" y="246" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" fill="#fecdd3">
+      different OCI JSON objects
+    </text>
+
+    <path d="M 111 268 L 111 294" fill="none" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrowSky)" />
+
+    <!-- BuildKit Cache Behavior -->
+    <rect x="12" y="298" width="198" height="146" rx="8" fill="#1e293b" stroke="#38bdf8" stroke-width="1.2" />
+    <text x="111" y="317" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.6" font-weight="700" fill="#e0f2fe">
+      BuildKit Cache Behavior
+    </text>
+    <text x="111" y="338" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.3" fill="#6ee7b7">
+      Observed on BK v0.26.2 / df 1.20:
+    </text>
+    <text x="111" y="354" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#cbd5e1">
+      Changing literal LABEL before or
+    </text>
+    <text x="111" y="368" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#cbd5e1">
+      after COPY/RUN keeps vertices CACHED
+    </text>
+    <text x="111" y="391" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#fde68a">
+      Warning: volatile ARG above RUN still
+    </text>
+    <text x="111" y="405" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#fde68a">
+      invalidates RUN steps (Ch 09); legacy
+    </text>
+    <text x="111" y="419" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#94a3b8">
+      sequential builders vary
+    </text>
+  </g>
+
+  <!-- Connector 2 -> 3 -->
+  <path d="M 488 210 L 508 165" fill="none" stroke="#fbbf24" stroke-width="2" marker-end="url(#arrowAmber)" />
+
+  <!-- COLUMN 3: INHERITANCE & RUNTIME OVERRIDES -->
+  <g transform="translate(512, 72)">
+    <rect width="222" height="458" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="12" y="12" width="198" height="22" rx="6" fill="#0f766e" opacity="0.55" />
+    <text x="111" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#99f6e4">
+      3. INHERITANCE &amp; RUNTIME
+    </text>
+
+    <!-- Base & Multi-Stage Inheritance -->
+    <rect x="12" y="46" width="198" height="200" rx="8" fill="#1e293b" stroke="#0d9488" stroke-width="1.2" />
+    <text x="111" y="65" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.8" font-weight="700" fill="#ccfbf1">
+      Base &amp; Multi-Stage Inheritance
+    </text>
+    <text x="111" y="86" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.3" fill="#e2e8f0">
+      Base image labels are inherited;
+    </text>
+    <text x="111" y="100" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.3" fill="#6ee7b7">
+      same-key LABEL replaces only that key
+    </text>
+    <text x="111" y="124" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.4" fill="#7dd3fc" font-weight="600">
+      Derived Stage (FROM builder):
+    </text>
+    <text x="111" y="139" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#bae6fd">
+      Inherits builder config.Labels
+    </text>
+    <text x="111" y="162" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.4" fill="#fde68a" font-weight="600">
+      Independent Stage (FROM base):
+    </text>
+    <text x="111" y="177" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#fef3c7">
+      Drops earlier builder labels; starts
+    </text>
+    <text x="111" y="191" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#fef3c7">
+      with selected base image metadata
+    </text>
+    <text x="111" y="216" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#94a3b8">
+      Tags are mutable pointers; labels live
+    </text>
+    <text x="111" y="230" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#94a3b8">
+      inside immutable config JSON
+    </text>
+
+    <path d="M 111 246 L 111 272" fill="none" stroke="#34d399" stroke-width="2" marker-end="url(#arrowEmerald)" />
+
+    <!-- Container Creation Overrides -->
+    <rect x="12" y="276" width="198" height="168" rx="8" fill="#172554" stroke="#3b82f6" stroke-width="1.2" />
+    <text x="111" y="295" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.6" font-weight="700" fill="#dbeafe">
+      Container Runtime Overrides
+    </text>
+    <text x="111" y="317" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.3" fill="#e0f2fe">
+      Container creation copies image labels
+    </text>
+    <text x="111" y="338" text-anchor="middle" font-family="system-ui, monospace" font-size="8.2" fill="#7dd3fc">
+      docker run --label k=v
+    </text>
+    <text x="111" y="354" text-anchor="middle" font-family="system-ui, monospace" font-size="8.2" fill="#7dd3fc">
+      docker run --label-file labels.txt
+    </text>
+    <text x="111" y="376" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#fde68a">
+      Creation-time only (cannot freely edit
+    </text>
+    <text x="111" y="390" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#fde68a">
+      existing container labels after create)
+    </text>
+    <text x="111" y="413" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.3" fill="#6ee7b7" font-weight="600">
+      Source Image Remains Immutable
+    </text>
+    <text x="111" y="428" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" fill="#cbd5e1">
+      (.Id &amp; .Config.Labels unchanged)
+    </text>
+  </g>
+
+  <!-- Connector 3 -> 4 -->
+  <path d="M 734 190 L 754 165" fill="none" stroke="#34d399" stroke-width="2" marker-end="url(#arrowEmerald)" />
+
+  <!-- COLUMN 4: OCI STANDARDS & OPERATIONS -->
+  <g transform="translate(758, 72)">
+    <rect width="222" height="458" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="12" y="12" width="198" height="22" rx="6" fill="#065f46" opacity="0.55" />
+    <text x="111" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#a7f3d0">
+      4. OCI STANDARDS &amp; INSPECTION
+    </text>
+
+    <!-- OCI Keys & Traceability -->
+    <rect x="12" y="46" width="198" height="214" rx="8" fill="#064e3b" stroke="#10b981" stroke-width="1.2" />
+    <text x="111" y="65" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.8" font-weight="700" fill="#ecfdf5">
+      OCI Keys &amp; Inspection
+    </text>
+    <text x="111" y="85" text-anchor="middle" font-family="system-ui, monospace" font-size="8.2" fill="#a7f3d0">
+      org.opencontainers.image.*
+    </text>
+    <text x="111" y="102" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#d1fae5">
+      title, version, revision (SHA), source,
+    </text>
+    <text x="111" y="116" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#d1fae5">
+      created (RFC3339), licenses (SPDX),
+    </text>
+    <text x="111" y="130" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#d1fae5">
+      base.name &amp; base.digest (manifest)
+    </text>
+    <text x="111" y="152" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#7dd3fc">
+      Custom keys: reverse-DNS namespace
+    </text>
+    <text x="111" y="173" text-anchor="middle" font-family="system-ui, monospace" font-size="8.1" fill="#e2e8f0">
+      docker image inspect / docker ps
+    </text>
+    <text x="111" y="188" text-anchor="middle" font-family="system-ui, monospace" font-size="8.1" fill="#e2e8f0">
+      --filter "label=key=val"
+    </text>
+    <text x="111" y="211" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#fde68a">
+      Compose labels &amp; K8s labels/annotations
+    </text>
+    <text x="111" y="225" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#fde68a">
+      are separate orchestrator metadata
+    </text>
+    <text x="111" y="246" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" fill="#94a3b8">
+      (Docs-only for Compose/K8s/Buildx push)
+    </text>
+
+    <path d="M 111 260 L 111 286" fill="none" stroke="#34d399" stroke-width="2" marker-end="url(#arrowEmerald)" />
+
+    <!-- Security & Provenance Boundary -->
+    <rect x="12" y="290" width="198" height="154" rx="8" fill="#4c0519" stroke="#f43f5e" stroke-width="1.2" />
+    <text x="111" y="309" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.6" font-weight="700" fill="#fecdd3">
+      Security &amp; Provenance Limits
+    </text>
+    <text x="111" y="331" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.3" fill="#fda4af" font-weight="600">
+      NEVER store secrets in LABEL
+    </text>
+    <text x="111" y="347" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#fecdd3">
+      Publicly inspectable in config JSON,
+    </text>
+    <text x="111" y="361" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#fecdd3">
+      docker history &amp; container inspect
+    </text>
+    <text x="111" y="384" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#e2e8f0">
+      Descriptive metadata only: NOT
+    </text>
+    <text x="111" y="398" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#e2e8f0">
+      cryptographically verified provenance,
+    </text>
+    <text x="111" y="412" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#e2e8f0">
+      signatures, or policy enforcement
+    </text>
+    <text x="111" y="432" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" fill="#94a3b8">
+      Use cosign / BuildKit attestations
+    </text>
+  </g>
+
+  <!-- Footer -->
+  <rect x="20" y="546" width="960" height="54" rx="8" fill="#111827" stroke="#1f2937" stroke-width="1" />
+  <text x="500" y="568" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.3" font-weight="600" fill="#e2e8f0">
+    Engineering Principle: Use standardized org.opencontainers.image.* keys and reverse-DNS namespaces for image config traceability.
+  </text>
+  <text x="500" y="587" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.8" fill="#94a3b8">
+    Keep volatile timestamps out of reproducible builds when fixed digests matter, never store secrets in labels, and separate labels from annotations.
+  </text>
+</svg>
