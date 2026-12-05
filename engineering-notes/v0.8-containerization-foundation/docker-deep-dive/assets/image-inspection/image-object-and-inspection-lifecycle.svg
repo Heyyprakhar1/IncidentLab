@@ -1,0 +1,398 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 660" width="100%" height="100%" role="img" aria-labelledby="svg-title svg-desc">
+  <title id="svg-title">Docker and OCI Image Object Hierarchy, Store Identity, and Inspection Lifecycle</title>
+  <desc id="svg-desc">Four-column engineering diagram detailing: (1) repository tags, digest references, registry inspection commands (docker manifest inspect and docker buildx imagetools inspect), and conditional OCI Image Index and Attestation Manifests; (2) platform manifest, image configuration JSON (OCI fields vs Docker extensions), ordered history with empty_layer, and local image-store .Id differences (containerd vs classic store); (3) compressed layer descriptors vs uncompressed rootfs.diff_ids and ChainID stacking, OCI whiteouts (.wh.* and .wh..wh..opq), and docker save vs flattened docker container export; and (4) local inspection commands, docker system df -v accounting, and security verification boundaries.</desc>
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b0f19" />
+      <stop offset="100%" stop-color="#111827" />
+    </linearGradient>
+    <filter id="dropShadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000000" flood-opacity="0.45" />
+    </filter>
+    <marker id="arrowIndigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#818cf8" />
+    </marker>
+    <marker id="arrowSky" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
+    </marker>
+    <marker id="arrowAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24" />
+    </marker>
+    <marker id="arrowEmerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399" />
+    </marker>
+  </defs>
+
+  <!-- Canvas Background -->
+  <rect width="1060" height="660" rx="16" fill="url(#bgGrad)" stroke="#1f2937" stroke-width="1.5" />
+
+  <!-- Header -->
+  <text x="530" y="34" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="18.0" font-weight="700" fill="#f8fafc" letter-spacing="0.2">
+    Docker &amp; OCI Image Architecture: Object Identity, Storage &amp; Inspection Boundaries
+  </text>
+  <text x="530" y="54" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.0" fill="#cbd5e1">
+    Separating registry manifests, conditional indexes &amp; attestations, image config vs. diff_ids, whiteouts, store .Id semantics, and inspection tools
+  </text>
+
+  <!-- COLUMN 1: REFERENCES & REGISTRY OBJECTS -->
+  <g transform="translate(20, 72)">
+    <rect width="236" height="494" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="12" y="12" width="212" height="22" rx="6" fill="#4338ca" opacity="0.6" />
+    <text x="118" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.0" font-weight="700" fill="#e0e7ff">
+      1. REFERENCES &amp; REGISTRY
+    </text>
+
+    <!-- Tags vs Digests -->
+    <rect x="12" y="44" width="212" height="106" rx="8" fill="#1e1b4b" stroke="#6366f1" stroke-width="1.2" />
+    <text x="118" y="62" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.4" font-weight="700" fill="#e0e7ff">
+      Pointers vs. Immutable Digests
+    </text>
+    <text x="118" y="81" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.4" fill="#fde68a">
+      repo:tag  (mutable RepoTags pointer)
+    </text>
+    <text x="118" y="96" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#cbd5e1">
+      Multiple tags can share one target;
+    </text>
+    <text x="118" y="110" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#cbd5e1">
+      rebuilds can reassign the same tag.
+    </text>
+    <text x="118" y="129" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.4" fill="#6ee7b7">
+      repo@sha256:...  (RepoDigests)
+    </text>
+    <text x="118" y="142" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#94a3b8">
+      Hashes manifest or index bytes
+    </text>
+
+    <line x1="118" y1="150" x2="118" y2="168" stroke="#818cf8" stroke-width="1.8" marker-end="url(#arrowIndigo)" />
+
+    <!-- Conditional OCI Index & Attestations -->
+    <rect x="12" y="170" width="212" height="196" rx="8" fill="#172554" stroke="#38bdf8" stroke-width="1.2" stroke-dasharray="5,3" />
+    <text x="118" y="188" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.2" font-weight="700" fill="#bae6fd">
+      OCI Image Index (Conditional)
+    </text>
+    <text x="118" y="203" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#7dd3fc">
+      Present for multi-arch or attested builds;
+    </text>
+    <text x="118" y="216" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#7dd3fc">
+      absent on direct single-manifest images
+    </text>
+
+    <rect x="24" y="226" width="188" height="58" rx="6" fill="#0f172a" stroke="#0284c7" stroke-width="1" />
+    <text x="118" y="242" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" font-weight="700" fill="#e0f2fe">
+      Platform Descriptor(s)
+    </text>
+    <text x="118" y="256" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#cbd5e1">
+      os/arch (e.g. linux/amd64) -&gt;
+    </text>
+    <text x="118" y="270" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#93c5fd">
+      Platform Manifest Digest
+    </text>
+
+    <rect x="24" y="294" width="188" height="60" rx="6" fill="#0f172a" stroke="#64748b" stroke-width="1" stroke-dasharray="4,3" />
+    <text x="118" y="310" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.4" font-weight="700" fill="#fde68a">
+      Attestation Manifest (Optional)
+    </text>
+    <text x="118" y="324" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.8" fill="#cbd5e1">
+      os/arch: unknown/unknown
+    </text>
+    <text x="118" y="338" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.8" fill="#cbd5e1">
+      in-toto SBOM / SLSA provenance blobs
+    </text>
+
+    <line x1="118" y1="366" x2="118" y2="384" stroke="#38bdf8" stroke-width="1.8" marker-end="url(#arrowSky)" />
+
+    <!-- Registry Inspection Commands -->
+    <rect x="12" y="386" width="212" height="96" rx="8" fill="#0f172a" stroke="#475569" stroke-width="1.2" />
+    <text x="118" y="404" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.8" font-weight="700" fill="#f8fafc">
+      Registry-Side Queries
+    </text>
+    <text x="118" y="423" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="8.3" fill="#38bdf8">
+      docker manifest inspect &lt;ref&gt;
+    </text>
+    <text x="118" y="440" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="8.3" fill="#38bdf8">
+      docker buildx imagetools inspect
+    </text>
+    <text x="118" y="458" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#94a3b8">
+      Queries remote registry descriptors &amp;
+    </text>
+    <text x="118" y="471" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#94a3b8">
+      manifests without pulling blobs
+    </text>
+  </g>
+
+  <!-- Connector 1 -> 2 -->
+  <line x1="256" y1="255" x2="278" y2="225" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrowSky)" />
+
+  <!-- COLUMN 2: MANIFEST, CONFIG & STORE IDENTITY -->
+  <g transform="translate(280, 72)">
+    <rect width="242" height="494" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="12" y="12" width="218" height="22" rx="6" fill="#0369a1" opacity="0.6" />
+    <text x="121" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.0" font-weight="700" fill="#e0f2fe">
+      2. MANIFEST, CONFIG &amp; IDENTITY
+    </text>
+
+    <!-- Platform Manifest -->
+    <rect x="12" y="44" width="218" height="94" rx="8" fill="#082f49" stroke="#0284c7" stroke-width="1.2" />
+    <text x="121" y="62" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.2" font-weight="700" fill="#e0f2fe">
+      Platform Image Manifest
+    </text>
+    <text x="121" y="80" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#7dd3fc">
+      config descriptor -&gt; Config Digest
+    </text>
+    <text x="121" y="95" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#cbd5e1">
+      layers[] descriptors -&gt; Compressed
+    </text>
+    <text x="121" y="109" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#cbd5e1">
+      tar+gzip / zstd blob digests &amp; sizes
+    </text>
+    <text x="121" y="127" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.8" fill="#94a3b8">
+      (OCI manifest.v1 or Docker schema2)
+    </text>
+
+    <line x1="121" y1="138" x2="121" y2="156" stroke="#38bdf8" stroke-width="1.8" marker-end="url(#arrowSky)" />
+
+    <!-- Image Configuration & History -->
+    <rect x="12" y="158" width="218" height="190" rx="8" fill="#1e293b" stroke="#64748b" stroke-width="1.2" />
+    <text x="121" y="176" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.2" font-weight="700" fill="#f8fafc">
+      Image Config JSON &amp; History
+    </text>
+    <text x="121" y="195" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#6ee7b7">
+      OCI Config: Env, Cmd, Entrypoint,
+    </text>
+    <text x="121" y="209" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#6ee7b7">
+      User, WorkingDir, Labels, Volumes,
+    </text>
+    <text x="121" y="223" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#6ee7b7">
+      ExposedPorts, StopSignal, Arch/OS
+    </text>
+    <text x="121" y="242" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#fde68a">
+      Docker Extensions: Healthcheck, Shell
+    </text>
+    <text x="121" y="261" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#93c5fd">
+      rootfs.diff_ids[] (uncompressed hashes)
+    </text>
+    <text x="121" y="280" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#cbd5e1">
+      history[]: created_by + empty_layer
+    </text>
+    <text x="121" y="295" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#94a3b8">
+      (No 1:1 map to RootFS.Layers;
+    </text>
+    <text x="121" y="308" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#94a3b8">
+      0B != no fs change; incomplete log)
+    </text>
+    <text x="121" y="326" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#fca5a5">
+      docker image inspect normalizes fields
+    </text>
+    <text x="121" y="339" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#fca5a5">
+      vs. raw config blob JSON
+    </text>
+
+    <line x1="121" y1="348" x2="121" y2="366" stroke="#fbbf24" stroke-width="1.8" marker-end="url(#arrowAmber)" />
+
+    <!-- Store-Dependent Image ID -->
+    <rect x="12" y="368" width="218" height="114" rx="8" fill="#451a03" stroke="#f59e0b" stroke-width="1.2" />
+    <text x="121" y="386" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.0" font-weight="700" fill="#fef3c7">
+      Loaded Image .Id By Store Type
+    </text>
+    <text x="121" y="405" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#fde68a">
+      containerd snapshotter (active host):
+    </text>
+    <text x="121" y="419" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      .Id == .Descriptor.digest (outer OCI
+    </text>
+    <text x="121" y="432" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      index or manifest digest, NOT config!)
+    </text>
+    <text x="121" y="451" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#7dd3fc">
+      Classic Docker store (contrast):
+    </text>
+    <text x="121" y="465" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      .Id == inner config digest; GraphDriver
+    </text>
+  </g>
+
+  <!-- Connector 2 -> 3 -->
+  <line x1="522" y1="210" x2="544" y2="170" stroke="#fbbf24" stroke-width="2" marker-end="url(#arrowAmber)" />
+
+  <!-- COLUMN 3: LAYERS, CHAINIDS & ARCHIVE FORENSICS -->
+  <g transform="translate(546, 72)">
+    <rect width="242" height="494" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="12" y="12" width="218" height="22" rx="6" fill="#b45309" opacity="0.65" />
+    <text x="121" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.0" font-weight="700" fill="#fef3c7">
+      3. LAYERS &amp; ARCHIVE FORENSICS
+    </text>
+
+    <!-- Compressed vs Uncompressed & ChainID -->
+    <rect x="12" y="44" width="218" height="148" rx="8" fill="#2e1065" stroke="#a855f7" stroke-width="1.2" />
+    <text x="121" y="62" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.2" font-weight="700" fill="#f3e8ff">
+      Blob Digests, DiffIDs &amp; ChainIDs
+    </text>
+    <text x="121" y="81" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#e9d5ff">
+      Layer Descriptor Digest:
+    </text>
+    <text x="121" y="95" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      SHA-256 of compressed blob (transfer)
+    </text>
+    <text x="121" y="114" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#e9d5ff">
+      Uncompressed DiffID (RootFS.Layers):
+    </text>
+    <text x="121" y="128" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      SHA-256 of decompressed layer tar
+    </text>
+    <text x="121" y="147" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#fde68a">
+      Recursive ChainID (layer stack):
+    </text>
+    <text x="121" y="161" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      ChainID(L0) = DiffID(L0)
+    </text>
+    <text x="121" y="175" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      ChainID(Ln) = sha256(Chain[n-1] + " " + DiffID[n])
+    </text>
+
+    <line x1="121" y1="192" x2="121" y2="210" stroke="#fbbf24" stroke-width="1.8" marker-end="url(#arrowAmber)" />
+
+    <!-- Layer Ordering & Whiteouts -->
+    <rect x="12" y="212" width="218" height="136" rx="8" fill="#3f1d2e" stroke="#f43f5e" stroke-width="1.2" />
+    <text x="121" y="230" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.2" font-weight="700" fill="#ffe4e6">
+      Ordered Filesystem &amp; Whiteouts
+    </text>
+    <text x="121" y="249" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#cbd5e1">
+      Layers apply bottom-up (base -&gt; top):
+    </text>
+    <text x="121" y="265" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#fda4af">
+      Layer k: COPY /app/synth.txt (retained!)
+    </text>
+    <text x="121" y="280" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#fde68a">
+      Layer k+1: RUN rm emits .wh.synth.txt
+    </text>
+    <text x="121" y="295" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#cbd5e1">
+      (.wh..wh..opq hides whole parent dir)
+    </text>
+    <text x="121" y="314" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fca5a5">
+      Deletion hides file in merged rootfs;
+    </text>
+    <text x="121" y="328" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fca5a5">
+      bytes stay readable inside Layer k tar!
+    </text>
+
+    <line x1="121" y1="348" x2="121" y2="366" stroke="#34d399" stroke-width="1.8" marker-end="url(#arrowEmerald)" />
+
+    <!-- docker save vs docker export -->
+    <rect x="12" y="368" width="218" height="114" rx="8" fill="#0f172a" stroke="#475569" stroke-width="1.2" />
+    <text x="121" y="386" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.0" font-weight="700" fill="#f8fafc">
+      docker save vs. docker export
+    </text>
+    <text x="121" y="405" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#6ee7b7">
+      docker image save: index.json,
+    </text>
+    <text x="121" y="419" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#cbd5e1">
+      manifest.json, blobs/sha256/*, history
+    </text>
+    <text x="121" y="438" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#7dd3fc">
+      docker container export: single flat
+    </text>
+    <text x="121" y="452" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#cbd5e1">
+      rootfs tar (no config, history, volumes)
+    </text>
+    <text x="121" y="470" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.8" fill="#fde68a">
+      Inspect selectively; never untar blindly!
+    </text>
+  </g>
+
+  <!-- Connector 3 -> 4 -->
+  <line x1="788" y1="255" x2="810" y2="215" stroke="#34d399" stroke-width="2" marker-end="url(#arrowEmerald)" />
+
+  <!-- COLUMN 4: LOCAL STORE, ACCOUNTING & BOUNDARIES -->
+  <g transform="translate(812, 72)">
+    <rect width="228" height="494" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="12" y="12" width="204" height="22" rx="6" fill="#065f46" opacity="0.65" />
+    <text x="114" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.0" font-weight="700" fill="#d1fae5">
+      4. LOCAL STORE &amp; SECURITY
+    </text>
+
+    <!-- Local Inspection Commands -->
+    <rect x="12" y="44" width="204" height="148" rx="8" fill="#022c22" stroke="#10b981" stroke-width="1.2" />
+    <text x="114" y="62" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.0" font-weight="700" fill="#d1fae5">
+      Local Store Inspection Tools
+    </text>
+    <text x="114" y="82" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="8.0" fill="#a7f3d0">
+      docker image ls [--digests]
+    </text>
+    <text x="114" y="98" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="8.0" fill="#a7f3d0">
+      docker image inspect [--format]
+    </text>
+    <text x="114" y="114" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="8.0" fill="#a7f3d0">
+      docker inspect --type=image
+    </text>
+    <text x="114" y="130" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="8.0" fill="#a7f3d0">
+      docker image history --no-trunc
+    </text>
+    <text x="114" y="148" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      Image inspect = static defaults;
+    </text>
+    <text x="114" y="162" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      Container inspect = runtime overrides
+    </text>
+    <text x="114" y="176" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#fde68a">
+      (overrides never mutate source image)
+    </text>
+
+    <line x1="114" y1="192" x2="114" y2="210" stroke="#34d399" stroke-width="1.8" marker-end="url(#arrowEmerald)" />
+
+    <!-- Size & Storage Accounting -->
+    <rect x="12" y="212" width="204" height="136" rx="8" fill="#0f172a" stroke="#0284c7" stroke-width="1.2" />
+    <text x="114" y="230" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.0" font-weight="700" fill="#e0f2fe">
+      Size &amp; Storage Accounting
+    </text>
+    <text x="114" y="248" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="8.2" fill="#38bdf8">
+      docker system df -v
+    </text>
+    <text x="114" y="266" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      Separates: inspect .Size (content)
+    </text>
+    <text x="114" y="280" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      vs. DISK USAGE (shared + unique),
+    </text>
+    <text x="114" y="294" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      container RW layer &amp; BuildKit cache
+    </text>
+    <text x="114" y="313" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#fde68a">
+      Logical/reported sizes do not equal
+    </text>
+    <text x="114" y="327" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#fde68a">
+      exact host ext4/snapshotter blocks!
+    </text>
+
+    <line x1="114" y1="348" x2="114" y2="366" stroke="#34d399" stroke-width="1.8" marker-end="url(#arrowEmerald)" />
+
+    <!-- Security Boundaries -->
+    <rect x="12" y="368" width="204" height="114" rx="8" fill="#450a0a" stroke="#ef4444" stroke-width="1.2" />
+    <text x="114" y="386" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.0" font-weight="700" fill="#fee2e2">
+      Inspection Security Boundary
+    </text>
+    <text x="114" y="405" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fca5a5">
+      Inspection alone CANNOT prove:
+    </text>
+    <text x="114" y="420" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#fecaca">
+      - Authenticity or signature validity
+    </text>
+    <text x="114" y="434" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#fecaca">
+      - Zero CVEs or universal secret absence
+    </text>
+    <text x="114" y="448" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#fecaca">
+      - Verified SBOM / SLSA provenance
+    </text>
+    <text x="114" y="466" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#fde68a">
+      Pair with scanners, SBOMs &amp; cosign
+    </text>
+  </g>
+
+  <!-- Bottom Principle Banner -->
+  <rect x="20" y="582" width="1020" height="60" rx="10" fill="#0f172a" stroke="#334155" stroke-width="1.2" />
+  <text x="530" y="606" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.2" font-weight="700" fill="#f8fafc">
+    Engineering Principle: Match Every Diagnostic Question to the Exact Object Layer and Store Scope.
+  </text>
+  <text x="530" y="626" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.7" fill="#cbd5e1">
+    Do not equate .Id with config.digest, treat docker history as a complete layer map, assume every image carries an OCI index, or substitute inspect for security verification.
+  </text>
+</svg>
