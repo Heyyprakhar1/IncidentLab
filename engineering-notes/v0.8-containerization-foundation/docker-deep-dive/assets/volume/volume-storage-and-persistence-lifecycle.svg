@@ -1,0 +1,350 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 620" width="100%" height="100%" role="img" aria-labelledby="svg-title svg-desc">
+  <title id="svg-title">Dockerfile VOLUME Metadata, Mount Initialization, Storage Types, and Persistence Lifecycle</title>
+  <desc id="svg-desc">Four-column architectural diagram explaining Dockerfile VOLUME: (1) read-only image layers versus Config.Volumes metadata, empty_layer history, stage inheritance, and BuildKit post-VOLUME writes; (2) container writable layer separation, docker create mount attachment, empty-volume seed copy versus volume-nocopy, and mount obscuring; (3) anonymous volumes, named volumes, bind mounts, tmpfs, and rm versus rm -v versus --rm retention; and (4) non-root UID/GID initialization, backup consistency, Compose volumes, and Kubernetes PV/PVC/StorageClass/CSI concepts.</desc>
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b0f19" />
+      <stop offset="100%" stop-color="#111827" />
+    </linearGradient>
+    <filter id="dropShadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000000" flood-opacity="0.45" />
+    </filter>
+    <marker id="arrowIndigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#818cf8" />
+    </marker>
+    <marker id="arrowSky" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
+    </marker>
+    <marker id="arrowAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24" />
+    </marker>
+    <marker id="arrowEmerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399" />
+    </marker>
+  </defs>
+
+  <!-- Canvas Background -->
+  <rect width="1000" height="620" rx="16" fill="url(#bgGrad)" stroke="#1f2937" stroke-width="1.5" />
+
+  <!-- Title & Subtitle -->
+  <text x="500" y="34" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="18.5" font-weight="700" fill="#f8fafc" letter-spacing="0.2">
+    VOLUME Metadata, Mount Initialization, Storage Types &amp; Persistence Lifecycle
+  </text>
+  <text x="500" y="54" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#cbd5e1">
+    Image Config.Volumes vs. container writable layer, seed copy vs. obscuring, anonymous vs. named retention, and orchestrators
+  </text>
+
+  <!-- COLUMN 1: IMAGE LAYERS & VOLUME METADATA -->
+  <g transform="translate(20, 72)">
+    <rect width="222" height="458" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="12" y="12" width="198" height="22" rx="6" fill="#4338ca" opacity="0.55" />
+    <text x="111" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#c7d2fe">
+      1. IMAGE LAYERS &amp; METADATA
+    </text>
+
+    <!-- Declaration & Image Config -->
+    <rect x="12" y="46" width="198" height="224" rx="8" fill="#1e1b4b" stroke="#6366f1" stroke-width="1.2" />
+    <text x="111" y="65" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.8" font-weight="700" fill="#e0e7ff">
+      VOLUME Mount Declaration
+    </text>
+    <text x="111" y="85" text-anchor="middle" font-family="system-ui, monospace" font-size="8.3" fill="#c7d2fe">
+      VOLUME ["/data", "/logs"]
+    </text>
+    <text x="111" y="101" text-anchor="middle" font-family="system-ui, monospace" font-size="8.3" fill="#c7d2fe">
+      VOLUME /data $APP_VOL
+    </text>
+    <text x="111" y="121" text-anchor="middle" font-family="system-ui, monospace" font-size="8.1" fill="#7dd3fc">
+      .Config.Volumes: {"/data":{}}
+    </text>
+    <text x="111" y="139" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#6ee7b7">
+      empty_layer: true (0 new diff_ids)
+    </text>
+    <text x="111" y="156" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#fde68a">
+      Changes config, manifest &amp; .Id;
+    </text>
+    <text x="111" y="170" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" fill="#cbd5e1">
+      COPY/RUN stay CACHED on BK v0.26.2
+    </text>
+    <text x="111" y="191" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#fca5a5">
+      Relative path NOT joined to WORKDIR
+    </text>
+    <text x="111" y="205" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" fill="#fecdd3">
+      (stored verbatim; mounted at /rel_dir)
+    </text>
+    <text x="111" y="227" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#a7f3d0">
+      BK v0.26.2 keeps post-VOLUME RUN
+    </text>
+    <text x="111" y="241" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" fill="#94a3b8">
+      writes (legacy builder docs differ)
+    </text>
+    <text x="111" y="259" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" fill="#cbd5e1">
+      Derived stage inherits (no UNVOLUME)
+    </text>
+
+    <path d="M 111 270 L 111 294" fill="none" stroke="#818cf8" stroke-width="2" marker-end="url(#arrowIndigo)" />
+
+    <!-- Scope Limits -->
+    <rect x="12" y="298" width="198" height="146" rx="8" fill="#451a03" stroke="#f59e0b" stroke-width="1.2" />
+    <text x="111" y="317" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.6" font-weight="700" fill="#fef3c7">
+      What VOLUME Cannot Set
+    </text>
+    <text x="111" y="339" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#fca5a5">
+      Cannot specify a host directory
+    </text>
+    <text x="111" y="357" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#fca5a5">
+      Cannot choose a named volume ID
+    </text>
+    <text x="111" y="375" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#fca5a5">
+      Cannot pick a driver or backup policy
+    </text>
+    <text x="111" y="397" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#fde68a">
+      Empty / [] / "" fail Dockerfile build
+    </text>
+    <text x="111" y="418" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" fill="#cbd5e1">
+      Read-only image layers stay immutable;
+    </text>
+    <text x="111" y="432" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" fill="#cbd5e1">
+      runtime mounts attach over target path
+    </text>
+  </g>
+
+  <!-- Connector 1 -> 2 -->
+  <path d="M 242 190 L 262 165" fill="none" stroke="#38bdf8" stroke-width="2" stroke-dasharray="4 3" marker-end="url(#arrowSky)" />
+
+  <!-- COLUMN 2: CONTAINER LAYER & INITIALIZATION -->
+  <g transform="translate(266, 72)">
+    <rect width="222" height="458" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="12" y="12" width="198" height="22" rx="6" fill="#0369a1" opacity="0.55" />
+    <text x="111" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#bae6fd">
+      2. RUNTIME INITIALIZATION
+    </text>
+
+    <!-- Writable Layer vs Mounts -->
+    <rect x="12" y="46" width="198" height="214" rx="8" fill="#0c4a6e" stroke="#0284c7" stroke-width="1.3" />
+    <text x="111" y="65" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.8" font-weight="700" fill="#f0f9ff">
+      Writable Layer vs. Mounts
+    </text>
+    <text x="111" y="86" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#fca5a5">
+      Container writable layer is ephemeral:
+    </text>
+    <text x="111" y="100" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#fecdd3">
+      removed permanently with container
+    </text>
+    <text x="111" y="122" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#6ee7b7" font-weight="600">
+      At docker create (before start):
+    </text>
+    <text x="111" y="137" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#a7f3d0">
+      Unmounted VOLUME paths allocate
+    </text>
+    <text x="111" y="151" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#a7f3d0">
+      anonymous volumes in .Mounts
+    </text>
+    <text x="111" y="173" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#e0f2fe">
+      Explicit -v / --mount at create/run
+    </text>
+    <text x="111" y="187" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#bae6fd">
+      overrides image VOLUME declaration
+    </text>
+    <text x="111" y="210" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#fde68a">
+      Mismatched mount path sends writes
+    </text>
+    <text x="111" y="224" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#fde68a">
+      into disposable writable layer instead
+    </text>
+    <text x="111" y="246" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" fill="#cbd5e1">
+      Verify Destination in docker inspect
+    </text>
+
+    <path d="M 111 260 L 111 286" fill="none" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrowSky)" />
+
+    <!-- Seed Copy & Obscuring -->
+    <rect x="12" y="290" width="198" height="154" rx="8" fill="#1e293b" stroke="#38bdf8" stroke-width="1.2" />
+    <text x="111" y="309" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.6" font-weight="700" fill="#e0f2fe">
+      Seed Copy &amp; Mount Obscuring
+    </text>
+    <text x="111" y="330" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#6ee7b7">
+      Empty volume (anon or empty named):
+    </text>
+    <text x="111" y="344" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" fill="#a7f3d0">
+      copies image dir files + UID:GID + mode
+    </text>
+    <text x="111" y="365" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#fde68a">
+      Populated volume keeps existing data
+    </text>
+    <text x="111" y="379" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" fill="#fef3c7">
+      (new image seeds do NOT overwrite)
+    </text>
+    <text x="111" y="400" text-anchor="middle" font-family="system-ui, monospace" font-size="8.1" fill="#7dd3fc">
+      volume-nocopy=true skips seed copy
+    </text>
+    <text x="111" y="421" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" fill="#fca5a5">
+      Bind mount obscures underlying image
+    </text>
+    <text x="111" y="435" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" fill="#cbd5e1">
+      files (still intact in image layers)
+    </text>
+  </g>
+
+  <!-- Connector 2 -> 3 -->
+  <path d="M 488 190 L 508 165" fill="none" stroke="#fbbf24" stroke-width="2" marker-end="url(#arrowAmber)" />
+
+  <!-- COLUMN 3: STORAGE TYPES & LIFECYCLE -->
+  <g transform="translate(512, 72)">
+    <rect width="222" height="458" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="12" y="12" width="198" height="22" rx="6" fill="#0f766e" opacity="0.55" />
+    <text x="111" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#99f6e4">
+      3. STORAGE &amp; LIFECYCLE
+    </text>
+
+    <!-- Four Storage Mechanisms -->
+    <rect x="12" y="46" width="198" height="206" rx="8" fill="#1e293b" stroke="#0d9488" stroke-width="1.2" />
+    <text x="111" y="65" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.8" font-weight="700" fill="#ccfbf1">
+      Four Runtime Storage Types
+    </text>
+    <text x="111" y="86" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#6ee7b7" font-weight="600">
+      Named Volume (Managed):
+    </text>
+    <text x="111" y="100" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" fill="#a7f3d0">
+      Explicit name; reusable across rebuilds
+    </text>
+    <text x="111" y="120" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#fde68a" font-weight="600">
+      Anonymous Volume (Managed):
+    </text>
+    <text x="111" y="134" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" fill="#fef3c7">
+      Random hash ID; not auto-reused by
+    </text>
+    <text x="111" y="147" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" fill="#fef3c7">
+      new containers unless named explicitly
+    </text>
+    <text x="111" y="168" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#7dd3fc" font-weight="600">
+      Bind Mount (Host Path):
+    </text>
+    <text x="111" y="182" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" fill="#bae6fd">
+      Maps specific host path; no seed copy
+    </text>
+    <text x="111" y="203" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#fca5a5" font-weight="600">
+      tmpfs Mount (Nonpersistent):
+    </text>
+    <text x="111" y="217" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" fill="#fecdd3">
+      Memory-backed (may use swap);
+    </text>
+    <text x="111" y="231" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" fill="#fecdd3">
+      cleared on container stop/removal
+    </text>
+
+    <path d="M 111 252 L 111 278" fill="none" stroke="#34d399" stroke-width="2" marker-end="url(#arrowEmerald)" />
+
+    <!-- Removal & Retention Matrix -->
+    <rect x="12" y="282" width="198" height="162" rx="8" fill="#172554" stroke="#3b82f6" stroke-width="1.2" />
+    <text x="111" y="301" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.6" font-weight="700" fill="#dbeafe">
+      Removal vs. Retention Rules
+    </text>
+    <text x="111" y="322" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#e0f2fe">
+      stop / start / restart: all vols stay
+    </text>
+    <text x="111" y="341" text-anchor="middle" font-family="system-ui, monospace" font-size="8.1" fill="#fde68a">
+      docker rm: anon &amp; named both stay
+    </text>
+    <text x="111" y="361" text-anchor="middle" font-family="system-ui, monospace" font-size="8.1" fill="#fca5a5">
+      docker rm -v: removes anon ONLY
+    </text>
+    <text x="111" y="375" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      (kept if another container holds ref!)
+    </text>
+    <text x="111" y="395" text-anchor="middle" font-family="system-ui, monospace" font-size="8.1" fill="#fca5a5">
+      run --rm: removes anon on exit
+    </text>
+    <text x="111" y="415" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#6ee7b7">
+      Named volumes &amp; docker rmi:
+    </text>
+    <text x="111" y="429" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" fill="#a7f3d0">
+      explicitly retained; rmi ignores vols
+    </text>
+  </g>
+
+  <!-- Connector 3 -> 4 -->
+  <path d="M 734 190 L 754 165" fill="none" stroke="#34d399" stroke-width="2" marker-end="url(#arrowEmerald)" />
+
+  <!-- COLUMN 4: OWNERSHIP, OPS & ORCHESTRATORS -->
+  <g transform="translate(758, 72)">
+    <rect width="222" height="458" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="12" y="12" width="198" height="22" rx="6" fill="#065f46" opacity="0.55" />
+    <text x="111" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#a7f3d0">
+      4. OPS &amp; ORCHESTRATORS
+    </text>
+
+    <!-- Ownership, Backup & Read-Only -->
+    <rect x="12" y="46" width="198" height="214" rx="8" fill="#064e3b" stroke="#10b981" stroke-width="1.2" />
+    <text x="111" y="65" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.8" font-weight="700" fill="#ecfdf5">
+      Ownership, RO &amp; Backups
+    </text>
+    <text x="111" y="86" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#d1fae5">
+      Non-root USER: fresh vol copies image
+    </text>
+    <text x="111" y="100" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#d1fae5">
+      dir UID:GID; existing vol keeps inodes
+    </text>
+    <text x="111" y="121" text-anchor="middle" font-family="system-ui, monospace" font-size="8" fill="#7dd3fc">
+      --mount ...,readonly blocks writes
+    </text>
+    <text x="111" y="142" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#fde68a" font-weight="600">
+      Persistence != Backup / HA / DR
+    </text>
+    <text x="111" y="158" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" fill="#fef3c7">
+      Raw file tar != consistent DB snapshot
+    </text>
+    <text x="111" y="172" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" fill="#fef3c7">
+      (quiesce DB or use logical dump)
+    </text>
+    <text x="111" y="194" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" fill="#cbd5e1">
+      Local driver is single-host only;
+    </text>
+    <text x="111" y="208" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" fill="#cbd5e1">
+      avoid indiscriminate global prune
+    </text>
+    <text x="111" y="230" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" fill="#94a3b8">
+      Monitor disk capacity; use explicit
+    </text>
+    <text x="111" y="244" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" fill="#94a3b8">
+      named volumes for state
+    </text>
+
+    <path d="M 111 260 L 111 286" fill="none" stroke="#34d399" stroke-width="2" marker-end="url(#arrowEmerald)" />
+
+    <!-- Compose & Kubernetes -->
+    <rect x="12" y="290" width="198" height="154" rx="8" fill="#1e293b" stroke="#34d399" stroke-width="1.2" />
+    <text x="111" y="309" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.6" font-weight="700" fill="#ecfdf5">
+      Compose &amp; Kubernetes (Docs)
+    </text>
+    <text x="111" y="330" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#fde68a" font-weight="600">
+      Docker Compose:
+    </text>
+    <text x="111" y="344" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" fill="#e2e8f0">
+      Top-level volumes: + service mounts
+    </text>
+    <text x="111" y="366" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#7dd3fc" font-weight="600">
+      Kubernetes Storage:
+    </text>
+    <text x="111" y="381" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" fill="#bae6fd">
+      emptyDir (Pod lifetime scratch)
+    </text>
+    <text x="111" y="395" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" fill="#bae6fd">
+      PV + PVC + StorageClass + CSI driver
+    </text>
+    <text x="111" y="418" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" fill="#fca5a5">
+      Dockerfile VOLUME never auto-creates
+    </text>
+    <text x="111" y="432" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" fill="#fca5a5">
+      Kubernetes PVCs or StorageClasses
+    </text>
+  </g>
+
+  <!-- Footer -->
+  <rect x="20" y="546" width="960" height="54" rx="8" fill="#111827" stroke="#1f2937" stroke-width="1" />
+  <text x="500" y="568" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.3" font-weight="600" fill="#e2e8f0">
+    Engineering Principle: Declare VOLUME deliberately for stateful paths, attach explicit named volumes in production, and back up consistently.
+  </text>
+  <text x="500" y="587" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.8" fill="#94a3b8">
+    Container writable layers are disposable; anonymous volumes complicate reuse and cleanup; persistence alone is not backup or high availability.
+  </text>
+</svg>
