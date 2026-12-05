@@ -1,0 +1,368 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 620" width="100%" height="100%" role="img" aria-labelledby="svg-title svg-desc">
+  <title id="svg-title">Dockerfile Shell Form vs. Exec Form Parsing, Argument Boundaries, Process Creation, and Signal Lifecycle</title>
+  <desc id="svg-desc">Four-column architectural diagram explaining Dockerfile shell form vs. exec form: (1) Dockerfile frontend parsing, JSON double-quote rules, malformed JSON vs SHELL parse errors, and ENV/ARG substitution vs progress-display artifacts; (2) direct argv execution vs SHELL wrapping across RUN, CMD, ENTRYPOINT, HEALTHCHECK CMD-SHELL vs exec, and runtime override bypass; (3) POSIX word splitting, globbing, sh -c $0 vs $@ boundaries, fork plus execve process replacement, shell optimization, and /proc/1/cmdline vs inspect Path/Args; and (4) PID 1 signal delivery, kept-alive wrappers vs exec $@, --init zombie reaping, minimal image shell absence, pipefail portability, and argument injection safety.</desc>
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b0f19" />
+      <stop offset="100%" stop-color="#111827" />
+    </linearGradient>
+    <filter id="dropShadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000000" flood-opacity="0.45" />
+    </filter>
+    <marker id="arrowIndigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#818cf8" />
+    </marker>
+    <marker id="arrowSky" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
+    </marker>
+    <marker id="arrowAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24" />
+    </marker>
+    <marker id="arrowEmerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399" />
+    </marker>
+  </defs>
+
+  <!-- Canvas Background -->
+  <rect width="1000" height="620" rx="16" fill="url(#bgGrad)" stroke="#1f2937" stroke-width="1.5" />
+
+  <!-- Title & Subtitle -->
+  <text x="500" y="34" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="18.2" font-weight="700" fill="#f8fafc" letter-spacing="0.2">
+    Shell Form vs. Exec Form: Parsing, Argument Boundaries &amp; Process Lifecycle
+  </text>
+  <text x="500" y="54" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.1" fill="#cbd5e1">
+    Dockerfile frontend compilation, SHELL scope vs. HEALTHCHECK &amp; CLI overrides, POSIX argv boundaries, and PID 1 execve semantics
+  </text>
+
+  <!-- COLUMN 1: DOCKERFILE FRONTEND PARSING -->
+  <g transform="translate(20, 72)">
+    <rect width="222" height="458" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="12" y="12" width="198" height="22" rx="6" fill="#4338ca" opacity="0.55" />
+    <text x="111" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#c7d2fe">
+      1. FRONTEND PARSING
+    </text>
+
+    <!-- Syntax Forms & JSON Rules -->
+    <rect x="12" y="46" width="198" height="232" rx="8" fill="#1e1b4b" stroke="#6366f1" stroke-width="1.2" />
+    <text x="111" y="65" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.8" font-weight="700" fill="#e0e7ff">
+      Dockerfile Source Forms
+    </text>
+    <text x="111" y="85" text-anchor="middle" font-family="system-ui, monospace" font-size="8.1" fill="#c7d2fe">
+      Shell: CMD app --port $PORT
+    </text>
+    <text x="111" y="101" text-anchor="middle" font-family="system-ui, monospace" font-size="8.1" fill="#6ee7b7">
+      Exec: CMD ["app", "--port"]
+    </text>
+    <text x="111" y="121" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#7dd3fc">
+      Valid JSON requires "..." quotes
+    </text>
+    <text x="111" y="136" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#7dd3fc">
+      &amp; escaped backslashes (\\)
+    </text>
+    <text x="111" y="156" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fca5a5">
+      Malformed RUN/CMD/EP/HC JSON
+    </text>
+    <text x="111" y="170" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      (&apos;...&apos;, unclosed [, trailing comma)
+    </text>
+    <text x="111" y="184" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fde68a">
+      may fall back to shell form
+    </text>
+    <text x="111" y="204" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fca5a5">
+      SHELL [&apos;...&apos;] rejects at parse!
+    </text>
+    <text x="111" y="220" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#94a3b8">
+      (requires valid JSON array only)
+    </text>
+    <text x="111" y="242" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#e0e7ff">
+      BuildKit progress line display
+    </text>
+    <text x="111" y="256" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#fde68a">
+      can substitute $ARG visually even
+    </text>
+    <text x="111" y="270" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#fde68a">
+      when Exec step passes literal $VAR
+    </text>
+
+    <line x1="111" y1="278" x2="111" y2="300" stroke="#818cf8" stroke-width="1.8" marker-end="url(#arrowIndigo)" />
+
+    <!-- Compile-Time Precedence & SHELL -->
+    <rect x="12" y="302" width="198" height="142" rx="8" fill="#451a03" stroke="#f59e0b" stroke-width="1.2" />
+    <text x="111" y="321" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#fef3c7">
+      SHELL &amp; Config Metadata
+    </text>
+    <text x="111" y="341" text-anchor="middle" font-family="system-ui, monospace" font-size="8.0" fill="#fde68a">
+      Default: ["/bin/sh", "-c"]
+    </text>
+    <text x="111" y="359" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fcd34d">
+      Applies to subsequent RUN/CMD/EP
+    </text>
+    <text x="111" y="374" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fcd34d">
+      Inherited by derived FROM stages
+    </text>
+    <text x="111" y="393" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fca5a5">
+      HEALTHCHECK CMD-SHELL ignores
+    </text>
+    <text x="111" y="407" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fca5a5">
+      custom SHELL on Engine 29.1.3
+    </text>
+    <text x="111" y="427" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#94a3b8">
+      Runtime docker run ignores SHELL
+    </text>
+  </g>
+
+  <!-- Connector 1 -> 2 -->
+  <line x1="242" y1="196" x2="264" y2="178" stroke="#38bdf8" stroke-width="2" stroke-dasharray="4,3" marker-end="url(#arrowSky)" />
+
+  <!-- COLUMN 2: SHELL VS EXEC RESOLUTION -->
+  <g transform="translate(266, 72)">
+    <rect width="222" height="458" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="12" y="12" width="198" height="22" rx="6" fill="#0369a1" opacity="0.55" />
+    <text x="111" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#bae6fd">
+      2. SHELL VS. EXEC PATHS
+    </text>
+
+    <!-- Instruction Execution Paths -->
+    <rect x="12" y="46" width="198" height="232" rx="8" fill="#0c2d48" stroke="#0284c7" stroke-width="1.2" />
+    <text x="111" y="65" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.8" font-weight="700" fill="#e0f2fe">
+      Cross-Instruction Semantics
+    </text>
+    <text x="111" y="85" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#7dd3fc">
+      RUN: build-time sandbox execution
+    </text>
+    <text x="111" y="101" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#7dd3fc">
+      CMD / EP: Config.Cmd &amp; Entrypoint
+    </text>
+    <text x="111" y="117" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#7dd3fc">
+      HEALTHCHECK: CMD vs CMD-SHELL
+    </text>
+    <text x="111" y="139" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fde68a">
+      Exec form passes exact array:
+    </text>
+    <text x="111" y="154" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#cbd5e1">
+      no implicit shell; $VAR, |, &amp;&amp;, &gt;
+    </text>
+    <text x="111" y="168" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#cbd5e1">
+      reach binary as literal strings
+    </text>
+    <text x="111" y="189" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#6ee7b7">
+      Explicit shell via Exec form:
+    </text>
+    <text x="111" y="204" text-anchor="middle" font-family="system-ui, monospace" font-size="7.7" fill="#a7f3d0">
+      ["/bin/sh","-c","exec app \"$@\"","_"]
+    </text>
+    <text x="111" y="225" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fca5a5">
+      Shell-form ENTRYPOINT ignores
+    </text>
+    <text x="111" y="239" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#cbd5e1">
+      CMD / docker run args unless script
+    </text>
+    <text x="111" y="253" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#cbd5e1">
+      forwards $@ (arg[0] maps to $0!)
+    </text>
+    <text x="111" y="270" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#94a3b8">
+      Exec EP + Exec CMD = Entrypoint+Cmd
+    </text>
+
+    <line x1="111" y1="278" x2="111" y2="300" stroke="#38bdf8" stroke-width="1.8" marker-end="url(#arrowSky)" />
+
+    <!-- POSIX Shell Argument Rules -->
+    <rect x="12" y="302" width="198" height="142" rx="8" fill="#0f172a" stroke="#38bdf8" stroke-width="1.2" />
+    <text x="111" y="321" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#e0f2fe">
+      Shell Interpretation Rules
+    </text>
+    <text x="111" y="341" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#7dd3fc">
+      Double "..." expands $VAR, $(cmd)
+    </text>
+    <text x="111" y="356" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#cbd5e1">
+      Single '...' suppresses expansion
+    </text>
+    <text x="111" y="373" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fca5a5">
+      Unquoted $VAR / $@: IFS word split,
+    </text>
+    <text x="111" y="387" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fca5a5">
+      globbing (*), drops empty "" args
+    </text>
+    <text x="111" y="406" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#6ee7b7">
+      Quoted "$@" preserves exact argv
+    </text>
+    <text x="111" y="424" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#fde68a">
+      eval / dynamic sh -c re-parses syntax!
+    </text>
+  </g>
+
+  <!-- Connector 2 -> 3 -->
+  <line x1="488" y1="196" x2="510" y2="178" stroke="#fbbf24" stroke-width="2" marker-end="url(#arrowAmber)" />
+
+  <!-- COLUMN 3: ARGV & PROCESS CREATION -->
+  <g transform="translate(512, 72)">
+    <rect width="222" height="458" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="12" y="12" width="198" height="22" rx="6" fill="#0f766e" opacity="0.55" />
+    <text x="111" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#99f6e4">
+      3. PROCESS &amp; PID 1 TREE
+    </text>
+
+    <!-- Kernel Process Creation & execve -->
+    <rect x="12" y="46" width="198" height="232" rx="8" fill="#06282b" stroke="#14b8a6" stroke-width="1.2" />
+    <text x="111" y="65" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.8" font-weight="700" fill="#ccfbf1">
+      execve(2) vs. Shell Wrappers
+    </text>
+    <text x="111" y="85" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#5eead4">
+      Runtime resolves PATH -> execve()
+    </text>
+    <text x="111" y="100" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#cbd5e1">
+      execve() replaces process image;
+    </text>
+    <text x="111" y="114" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#cbd5e1">
+      fork/clone spawns new child PIDs
+    </text>
+    <text x="111" y="135" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#fde68a">
+      PID 1 Cases Observed (Alpine ash):
+    </text>
+    <text x="111" y="151" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#6ee7b7">
+      1. Exec form: App directly is PID 1
+    </text>
+    <text x="111" y="166" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#6ee7b7">
+      2. Explicit exec "$@": PID 1 replaced
+    </text>
+    <text x="111" y="181" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#fcd34d">
+      3. Single cmd ash -c: shell optimizes
+    </text>
+    <text x="111" y="195" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#fcd34d">
+      via execve (not all shells / cases!)
+    </text>
+    <text x="111" y="210" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#fca5a5">
+      4. Compound / trailing cmd / pipe:
+    </text>
+    <text x="111" y="224" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#fca5a5">
+      /bin/sh stays PID 1 above app PID
+    </text>
+    <text x="111" y="246" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#7dd3fc">
+      5. --init: /sbin/docker-init is PID 1
+    </text>
+    <text x="111" y="268" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#94a3b8">
+      Inspect .Path/.Args != /proc/1/cmdline
+    </text>
+
+    <line x1="111" y1="278" x2="111" y2="300" stroke="#34d399" stroke-width="1.8" marker-end="url(#arrowEmerald)" />
+
+    <!-- Signals & Exit Propagation -->
+    <rect x="12" y="302" width="198" height="142" rx="8" fill="#4c0519" stroke="#e11d48" stroke-width="1.2" />
+    <text x="111" y="321" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#ffe4e6">
+      PID 1 Signals &amp; Shutdown
+    </text>
+    <text x="111" y="341" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fda4af">
+      docker stop -> SIGTERM to PID 1
+    </text>
+    <text x="111" y="357" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#cbd5e1">
+      Unforwarded shell wrapper blocks
+    </text>
+    <text x="111" y="371" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#cbd5e1">
+      app SIGTERM -> timeout -> SIGKILL
+    </text>
+    <text x="111" y="390" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#fde68a">
+      pid_namespaces(7): PID 1 ignores
+    </text>
+    <text x="111" y="404" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#fde68a">
+      SIGTERM unless app installs handler
+    </text>
+    <text x="111" y="424" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#fda4af">
+      Exec form &amp; --init aid signal path,
+    </text>
+    <text x="111" y="437" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#fda4af">
+      neither guarantees graceful stop
+    </text>
+  </g>
+
+  <!-- Connector 3 -> 4 -->
+  <line x1="734" y1="196" x2="756" y2="178" stroke="#34d399" stroke-width="2" marker-end="url(#arrowEmerald)" />
+
+  <!-- COLUMN 4: PRODUCTION ENGINEERING -->
+  <g transform="translate(758, 72)">
+    <rect width="222" height="458" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="12" y="12" width="198" height="22" rx="6" fill="#065f46" opacity="0.55" />
+    <text x="111" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#a7f3d0">
+      4. PROD &amp; ORCHESTRATORS
+    </text>
+
+    <!-- Runtime Hardening & Patterns -->
+    <rect x="12" y="46" width="198" height="232" rx="8" fill="#022c22" stroke="#10b981" stroke-width="1.2" />
+    <text x="111" y="65" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.8" font-weight="700" fill="#d1fae5">
+      Production Patterns
+    </text>
+    <text x="111" y="85" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#6ee7b7">
+      Minimal / distroless images omit
+    </text>
+    <text x="111" y="99" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#6ee7b7">
+      /bin/sh -> exec form required!
+    </text>
+    <text x="111" y="119" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fde68a">
+      Wrapper script ending in exec "$@"
+    </text>
+    <text x="111" y="133" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#cbd5e1">
+      runs init then hands PID 1 to app
+    </text>
+    <text x="111" y="154" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fca5a5">
+      Watch: exec "$@" preserves arg
+    </text>
+    <text x="111" y="168" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fca5a5">
+      splits, not app-level flags (--arg);
+    </text>
+    <text x="111" y="182" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fca5a5">
+      avoid eval or dynamic sh -c "..."
+    </text>
+    <text x="111" y="203" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#7dd3fc">
+      Pipelines mask upstream fails:
+    </text>
+    <text x="111" y="217" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      POSIX.1-2024 adds pipefail (ash &amp;
+    </text>
+    <text x="111" y="231" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      bash have it; older shells may not)
+    </text>
+    <text x="111" y="253" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#94a3b8">
+      Missing binary vs bad interpreter:
+    </text>
+    <text x="111" y="268" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#94a3b8">
+      shell exit 127 vs runtime launch err
+    </text>
+
+    <line x1="111" y1="278" x2="111" y2="300" stroke="#34d399" stroke-width="1.8" marker-end="url(#arrowEmerald)" />
+
+    <!-- Orchestrator Mapping (Docs) -->
+    <rect x="12" y="302" width="198" height="142" rx="8" fill="#064e3b" stroke="#34d399" stroke-width="1.2" />
+    <text x="111" y="321" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#ecfdf5">
+      Compose &amp; Kubernetes (Docs)
+    </text>
+    <text x="111" y="341" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#a7f3d0">
+      Compose entrypoint/command override
+    </text>
+    <text x="111" y="355" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#a7f3d0">
+      without reapplying image SHELL;
+    </text>
+    <text x="111" y="369" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#fde68a">
+      use [] / sh -c explicitly if needed
+    </text>
+    <text x="111" y="390" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#7dd3fc">
+      K8s command (= ENTRYPOINT) &amp;
+    </text>
+    <text x="111" y="404" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#7dd3fc">
+      args (= CMD): strict exec arrays,
+    </text>
+    <text x="111" y="418" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#7dd3fc">
+      supports $(ENV) Pod substitution
+    </text>
+    <text x="111" y="437" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#fca5a5">
+      K8s command: [] keeps image EP
+    </text>
+  </g>
+
+  <!-- Bottom Principle Footer -->
+  <rect x="20" y="544" width="960" height="58" rx="10" fill="#0f172a" stroke="#334155" stroke-width="1.2" />
+  <text x="500" y="567" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.2" font-weight="700" fill="#f8fafc">
+    Engineering Principle: Choose Exec Form for Explicit Argument Vectors &amp; PID 1 Ownership; Invoke a Shell Explicitly Only When Needed.
+  </text>
+  <text x="500" y="586" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.8" fill="#cbd5e1">
+    Verify actual /proc/1/cmdline and argv boundaries rather than trusting build progress displays, inspect Path/Args alone, or shell assumptions.
+  </text>
+</svg>
