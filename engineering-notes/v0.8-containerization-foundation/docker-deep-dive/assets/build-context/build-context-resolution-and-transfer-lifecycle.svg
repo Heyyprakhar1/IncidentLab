@@ -1,0 +1,344 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 620" width="100%" height="100%" role="img" aria-labelledby="svg-title svg-desc">
+  <title id="svg-title">Docker Build Context Resolution, Filtering, BuildKit Transfer, and Security Lifecycle</title>
+  <desc id="svg-desc">Four-column architectural diagram explaining Docker build context: (1) host filesystem, CWD vs positional context root, -f Dockerfile selection, and five context input types; (2) .dockerignore vs dockerfile-specific ignore precedence, frontend vs COPY visibility, session-based BuildKit incremental sync vs legacy tar upload, and remote builder fetch; (3) Dockerfile frontend to LLB solver graph, context-root source resolution vs WORKDIR destination, symlink boundary rules, and --build-context consumption via COPY --from and RUN --mount; and (4) selective COPY cache isolation, transfer metrics vs image size, .dockerignore limitations, and secret-mount security boundaries.</desc>
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b0f19" />
+      <stop offset="100%" stop-color="#111827" />
+    </linearGradient>
+    <filter id="dropShadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000000" flood-opacity="0.45" />
+    </filter>
+    <marker id="arrowIndigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#818cf8" />
+    </marker>
+    <marker id="arrowSky" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
+    </marker>
+    <marker id="arrowAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24" />
+    </marker>
+    <marker id="arrowEmerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399" />
+    </marker>
+  </defs>
+
+  <!-- Canvas Background -->
+  <rect width="1000" height="620" rx="16" fill="url(#bgGrad)" stroke="#1f2937" stroke-width="1.5" />
+
+  <!-- Title & Subtitle -->
+  <text x="500" y="34" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="18.0" font-weight="700" fill="#f8fafc" letter-spacing="0.2">
+    Docker Build Context: Source Selection, Filtering, BuildKit Providers &amp; Cache Boundaries
+  </text>
+  <text x="500" y="54" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.0" fill="#cbd5e1">
+    Host CWD vs. positional context root, ignore precedence, BuildKit session sync &amp; solver execution, symlink rules, and named contexts
+  </text>
+
+  <!-- COLUMN 1: HOST & CONTEXT SELECTION -->
+  <g transform="translate(20, 72)">
+    <rect width="222" height="458" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="12" y="12" width="198" height="22" rx="6" fill="#4338ca" opacity="0.55" />
+    <text x="111" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#c7d2fe">
+      1. HOST &amp; CONTEXT SELECTION
+    </text>
+
+    <!-- Host Filesystem & CLI Selection -->
+    <rect x="12" y="46" width="198" height="232" rx="8" fill="#1e1b4b" stroke="#6366f1" stroke-width="1.2" />
+    <text x="111" y="65" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.6" font-weight="700" fill="#e0e7ff">
+      CLI Path vs. Context Root
+    </text>
+    <text x="111" y="86" text-anchor="middle" font-family="system-ui, monospace" font-size="8.0" fill="#6ee7b7">
+      docker build -f docker/app.df .
+    </text>
+    <text x="111" y="106" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#c7d2fe">
+      Three independent host paths:
+    </text>
+    <text x="111" y="122" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      1. Shell CWD (resolves CLI args)
+    </text>
+    <text x="111" y="136" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      2. -f Dockerfile path (outside or in)
+    </text>
+    <text x="111" y="150" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      3. Positional PATH = context root
+    </text>
+    <text x="111" y="176" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fde68a">
+      Moving -f never moves context root!
+    </text>
+    <text x="111" y="198" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#fca5a5">
+      Host sibling files outside PATH stay
+    </text>
+    <text x="111" y="212" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#fca5a5">
+      unreachable to ordinary COPY/ADD
+    </text>
+    <text x="111" y="240" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#7dd3fc">
+      Build context = available input set
+    </text>
+    <text x="111" y="254" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#7dd3fc">
+      (Build Context != Final Image)
+    </text>
+
+    <line x1="111" y1="278" x2="111" y2="300" stroke="#818cf8" stroke-width="1.8" marker-end="url(#arrowIndigo)" />
+
+    <!-- Context Input Types -->
+    <rect x="12" y="302" width="198" height="142" rx="8" fill="#451a03" stroke="#f59e0b" stroke-width="1.2" />
+    <text x="111" y="321" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.4" font-weight="700" fill="#fef3c7">
+      Supported Context Sources
+    </text>
+    <text x="111" y="341" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fde68a">
+      Local dir: docker build ./app
+    </text>
+    <text x="111" y="357" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fde68a">
+      Stdin Dockerfile: '-' (empty fs)
+    </text>
+    <text x="111" y="371" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#cbd5e1">
+      vs. '-f - .' (stdin df + local fs)
+    </text>
+    <text x="111" y="388" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fcd34d">
+      Stdin tar: tar -c . | docker build -
+    </text>
+    <text x="111" y="406" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#7dd3fc">
+      Remote Git (#ref:dir) &amp; HTTP tarballs
+    </text>
+    <text x="111" y="422" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#6ee7b7">
+      Named: --build-context name=src
+    </text>
+  </g>
+
+  <!-- Connector 1 -> 2 -->
+  <line x1="242" y1="196" x2="264" y2="178" stroke="#38bdf8" stroke-width="2" stroke-dasharray="4,3" marker-end="url(#arrowSky)" />
+
+  <!-- COLUMN 2: FILTERING & PROVIDER -->
+  <g transform="translate(266, 72)">
+    <rect width="222" height="458" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="12" y="12" width="198" height="22" rx="6" fill="#0369a1" opacity="0.55" />
+    <text x="111" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#bae6fd">
+      2. FILTERING &amp; PROVIDER
+    </text>
+
+    <!-- Ignore Discovery & Precedence -->
+    <rect x="12" y="46" width="198" height="232" rx="8" fill="#082f49" stroke="#0284c7" stroke-width="1.2" />
+    <text x="111" y="65" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.6" font-weight="700" fill="#e0f2fe">
+      Ignore Rules &amp; Visibility
+    </text>
+    <text x="111" y="86" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fde68a">
+      &lt;dockerfile&gt;.dockerignore next to -f
+    </text>
+    <text x="111" y="100" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fde68a">
+      overrides context-root .dockerignore
+    </text>
+    <text x="111" y="122" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      Evaluates rules top-to-bottom:
+    </text>
+    <text x="111" y="136" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      last matching rule wins ('!' negates)
+    </text>
+    <text x="111" y="160" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#6ee7b7">
+      Frontend vs. COPY visibility split:
+    </text>
+    <text x="111" y="175" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      Even if Dockerfile &amp; .dockerignore
+    </text>
+    <text x="111" y="189" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      are excluded in .dockerignore,
+    </text>
+    <text x="111" y="203" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      frontend parses them while COPY fails!
+    </text>
+    <text x="111" y="232" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#94a3b8">
+      Named local contexts apply their own
+    </text>
+    <text x="111" y="246" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#94a3b8">
+      .dockerignore; --from=stage bypasses it
+    </text>
+
+    <line x1="111" y1="278" x2="111" y2="300" stroke="#38bdf8" stroke-width="1.8" marker-end="url(#arrowSky)" />
+
+    <!-- Context Provider & Transfer -->
+    <rect x="12" y="302" width="198" height="142" rx="8" fill="#172554" stroke="#3b82f6" stroke-width="1.2" />
+    <text x="111" y="321" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.4" font-weight="700" fill="#dbeafe">
+      BuildKit Session vs. Legacy
+    </text>
+    <text x="111" y="341" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#93c5fd">
+      BuildKit streams incremental session
+    </text>
+    <text x="111" y="355" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#93c5fd">
+      fsutil metadata &amp; requested files
+    </text>
+    <text x="111" y="375" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      (Legacy builder tarred full filtered
+    </text>
+    <text x="111" y="389" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      tree upfront before step 1)
+    </text>
+    <text x="111" y="410" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#fde68a">
+      Remote tarballs are fetched by the
+    </text>
+    <text x="111" y="424" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#fde68a">
+      builder host (not the local CLI)
+    </text>
+  </g>
+
+  <!-- Connector 2 -> 3 -->
+  <line x1="488" y1="196" x2="510" y2="178" stroke="#fbbf24" stroke-width="2" marker-end="url(#arrowAmber)" />
+
+  <!-- COLUMN 3: FRONTEND, SOLVER & COPY -->
+  <g transform="translate(512, 72)">
+    <rect width="222" height="458" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="12" y="12" width="198" height="22" rx="6" fill="#9d174d" opacity="0.55" />
+    <text x="111" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#fbcfe8">
+      3. FRONTEND, SOLVER &amp; COPY
+    </text>
+
+    <!-- Frontend, Solver & Resolution -->
+    <rect x="12" y="46" width="198" height="232" rx="8" fill="#1e293b" stroke="#64748b" stroke-width="1.2" />
+    <text x="111" y="65" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.6" font-weight="700" fill="#f1f5f9">
+      LLB Solver &amp; Path Resolution
+    </text>
+    <text x="111" y="86" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#7dd3fc">
+      CLI -&gt; Buildx -&gt; BuildKit Frontend
+    </text>
+    <text x="111" y="100" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      emits LLB DAG; solver pulls from
+    </text>
+    <text x="111" y="114" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      local / git / http / image providers
+    </text>
+    <text x="111" y="138" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#6ee7b7">
+      Source vs. Destination Anchors:
+    </text>
+    <text x="111" y="153" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      COPY/ADD &lt;src&gt; = context root '/'
+    </text>
+    <text x="111" y="167" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      &lt;dest&gt; = stage WORKDIR (or '/')
+    </text>
+    <text x="111" y="191" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fde68a">
+      ../ normalization (BuildKit):
+    </text>
+    <text x="111" y="205" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      clamps to context root '/'; misses
+    </text>
+    <text x="111" y="219" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      if absent outside root (no escape)
+    </text>
+    <text x="111" y="246" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#94a3b8">
+      Consumed via COPY, ADD, or
+    </text>
+    <text x="111" y="260" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#94a3b8">
+      RUN --mount=type=bind,from=...
+    </text>
+
+    <line x1="111" y1="278" x2="111" y2="300" stroke="#fbbf24" stroke-width="1.8" marker-end="url(#arrowAmber)" />
+
+    <!-- Symlinks & Named Contexts -->
+    <rect x="12" y="302" width="198" height="142" rx="8" fill="#4c0519" stroke="#e11d48" stroke-width="1.2" />
+    <text x="111" y="321" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.4" font-weight="700" fill="#ffe4e6">
+      Symlinks &amp; Named Contexts
+    </text>
+    <text x="111" y="341" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fda4af">
+      Direct in-ctx symlink: dereferenced
+    </text>
+    <text x="111" y="355" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fda4af">
+      Direct outside / traversal: fails!
+    </text>
+    <text x="111" y="373" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fde68a">
+      Symlinks inside copied dir: preserved
+    </text>
+    <text x="111" y="387" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fde68a">
+      as symlinks (no host content leak)
+    </text>
+    <text x="111" y="409" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      --build-context k=dir|docker-image://
+    </text>
+    <text x="111" y="423" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      consumed via COPY --from=k / --mount
+    </text>
+  </g>
+
+  <!-- Connector 3 -> 4 -->
+  <line x1="734" y1="196" x2="756" y2="178" stroke="#34d399" stroke-width="2" marker-end="url(#arrowEmerald)" />
+
+  <!-- COLUMN 4: CACHE, SECURITY & PROD -->
+  <g transform="translate(758, 72)">
+    <rect width="222" height="458" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="12" y="12" width="198" height="22" rx="6" fill="#065f46" opacity="0.55" />
+    <text x="111" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#a7f3d0">
+      4. CACHE &amp; SECURITY
+    </text>
+
+    <!-- Cache Dependencies & Metrics -->
+    <rect x="12" y="46" width="198" height="232" rx="8" fill="#022c22" stroke="#10b981" stroke-width="1.2" />
+    <text x="111" y="65" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.6" font-weight="700" fill="#d1fae5">
+      Cache Scope &amp; Metrics
+    </text>
+    <text x="111" y="86" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#6ee7b7">
+      Selective COPY app.txt /app/:
+    </text>
+    <text x="111" y="100" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      unrelated or ignored edits keep COPY
+    </text>
+    <text x="111" y="114" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      CACHED in BuildKit vertex graph
+    </text>
+    <text x="111" y="138" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fde68a">
+      Broad COPY . /app/:
+    </text>
+    <text x="111" y="152" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      any non-ignored file byte/mode edit
+    </text>
+    <text x="111" y="166" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      invalidates COPY &amp; downstream RUN
+    </text>
+    <text x="111" y="192" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#7dd3fc">
+      Keep four metrics distinct:
+    </text>
+    <text x="111" y="206" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      transferring context bytes != dir size
+    </text>
+    <text x="111" y="220" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      != cache key != final image size
+    </text>
+    <text x="111" y="248" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#94a3b8">
+      Verify CACHED/DONE via --progress=plain
+    </text>
+    <text x="111" y="262" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#94a3b8">
+      (never infer from elapsed time alone)
+    </text>
+
+    <line x1="111" y1="278" x2="111" y2="300" stroke="#34d399" stroke-width="1.8" marker-end="url(#arrowEmerald)" />
+
+    <!-- Security & Reproducibility -->
+    <rect x="12" y="302" width="198" height="142" rx="8" fill="#064e3b" stroke="#34d399" stroke-width="1.2" />
+    <text x="111" y="321" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.4" font-weight="700" fill="#ecfdf5">
+      Security &amp; Reproducibility
+    </text>
+    <text x="111" y="341" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fca5a5">
+      .dockerignore != secret management!
+    </text>
+    <text x="111" y="355" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      Use RUN --mount=type=secret for creds
+    </text>
+    <text x="111" y="373" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#a7f3d0">
+      Scope monorepo root tightly (./svc)
+    </text>
+    <text x="111" y="388" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#a7f3d0">
+      to prevent .env / .git exposure
+    </text>
+    <text x="111" y="407" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#fde68a">
+      Remote Git: pin 40-char commit SHA
+    </text>
+    <text x="111" y="421" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#fde68a">
+      Remote tar URLs lack built-in digest
+    </text>
+  </g>
+
+  <!-- Bottom Principle Footer -->
+  <rect x="20" y="544" width="960" height="58" rx="10" fill="#0f172a" stroke="#334155" stroke-width="1.2" />
+  <text x="500" y="567" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.0" font-weight="700" fill="#f8fafc">
+    Engineering Principle: Scope Context Roots Tightly, Separate -f Dockerfile from Context PATH, and Treat Contexts as Untrusted Build Inputs.
+  </text>
+  <text x="500" y="586" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.7" fill="#cbd5e1">
+    Pair &lt;dockerfile&gt;.dockerignore + --build-context for multi-service repos, selective COPY for cache isolation, and --mount=type=secret for credentials.
+  </text>
+</svg>
