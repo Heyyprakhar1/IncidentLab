@@ -1,0 +1,341 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 620" width="100%" height="100%" role="img" aria-labelledby="svg-title svg-desc">
+  <title id="svg-title">.dockerignore Pattern Parsing, Precedence, Filtering Boundaries, and BuildKit Cache Lifecycle</title>
+  <desc id="svg-desc">Four-column architectural diagram explaining .dockerignore: (1) source filesystem, context-type filter boundaries (local dir vs named local context vs un-filtered remote Git/tarball/stage sources), and root vs dockerfile-specific ignore precedence; (2) line parsing, column-0 # comments, whitespace trimming, escaping, single-dot behavior, and filepath.Clean path normalization; (3) ordered pattern matching across *, **, ?, character ranges, [^a] vs [!a], last-matching-rule evaluation, and parent-dir descendant re-inclusion; and (4) effective source availability, BuildKit cache dependency isolation, transfer vs image size, and secret-management security boundaries.</desc>
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b0f19" />
+      <stop offset="100%" stop-color="#111827" />
+    </linearGradient>
+    <filter id="dropShadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000000" flood-opacity="0.45" />
+    </filter>
+    <marker id="arrowIndigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#818cf8" />
+    </marker>
+    <marker id="arrowSky" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
+    </marker>
+    <marker id="arrowAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24" />
+    </marker>
+    <marker id="arrowEmerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399" />
+    </marker>
+  </defs>
+
+  <!-- Canvas Background -->
+  <rect width="1000" height="620" rx="16" fill="url(#bgGrad)" stroke="#1f2937" stroke-width="1.5" />
+
+  <!-- Title & Subtitle -->
+  <text x="500" y="34" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="18.0" font-weight="700" fill="#f8fafc" letter-spacing="0.2">
+    .dockerignore Architecture: Discovery, Pattern Normalization, Ordered Matching &amp; Security
+  </text>
+  <text x="500" y="54" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.0" fill="#cbd5e1">
+    Context-type filtering boundaries, replacement precedence, filepath.Clean &amp; Moby patternmatcher semantics, BuildKit cache keys, and defense-in-depth
+  </text>
+
+  <!-- COLUMN 1: SOURCE & DISCOVERY -->
+  <g transform="translate(20, 72)">
+    <rect width="222" height="458" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="12" y="12" width="198" height="22" rx="6" fill="#4338ca" opacity="0.55" />
+    <text x="111" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#c7d2fe">
+      1. SOURCE &amp; DISCOVERY
+    </text>
+
+    <!-- Source Filesystem & Context Boundaries -->
+    <rect x="12" y="46" width="198" height="232" rx="8" fill="#1e1b4b" stroke="#6366f1" stroke-width="1.2" />
+    <text x="111" y="65" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.6" font-weight="700" fill="#e0e7ff">
+      Context-Type Filter Scope
+    </text>
+    <text x="111" y="86" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#6ee7b7">
+      Filtered by primary .dockerignore:
+    </text>
+    <text x="111" y="100" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      Local dir &amp; stdin Dockerfile (-f - dir)
+    </text>
+    <text x="111" y="124" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#7dd3fc">
+      Named local dir (--build-context):
+    </text>
+    <text x="111" y="138" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      uses its OWN .dockerignore only
+    </text>
+    <text x="111" y="152" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      (main .dockerignore never filters it!)
+    </text>
+    <text x="111" y="176" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fca5a5">
+      Not filtered by .dockerignore:
+    </text>
+    <text x="111" y="191" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      COPY --from=&lt;stage|image&gt;
+    </text>
+    <text x="111" y="205" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      Stdin tar, HTTP tar &amp; remote Git
+    </text>
+    <text x="111" y="219" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#94a3b8">
+      (observed unfiltered on BuildKit v0.26.2)
+    </text>
+    <text x="111" y="246" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#fde68a">
+      Filter runs pre-COPY; never edits host
+    </text>
+    <text x="111" y="260" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#fde68a">
+      files or prior image layers
+    </text>
+
+    <line x1="111" y1="278" x2="111" y2="300" stroke="#818cf8" stroke-width="1.8" marker-end="url(#arrowIndigo)" />
+
+    <!-- Ignore Discovery & Precedence -->
+    <rect x="12" y="302" width="198" height="142" rx="8" fill="#451a03" stroke="#f59e0b" stroke-width="1.2" />
+    <text x="111" y="321" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.4" font-weight="700" fill="#fef3c7">
+      Discovery &amp; Precedence
+    </text>
+    <text x="111" y="341" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fde68a">
+      1. &lt;df&gt;.dockerignore beside -f path
+    </text>
+    <text x="111" y="355" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fde68a">
+      REPLACES root .dockerignore (no merge!)
+    </text>
+    <text x="111" y="375" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fcd34d">
+      2. Fallback: context-root .dockerignore
+    </text>
+    <text x="111" y="395" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      Frontend still reads excluded -f
+    </text>
+    <text x="111" y="409" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      Dockerfile &amp; ignore file while COPY
+    </text>
+    <text x="111" y="423" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#fca5a5">
+      blocks copying them into layers
+    </text>
+  </g>
+
+  <!-- Connector 1 -> 2 -->
+  <line x1="242" y1="196" x2="264" y2="178" stroke="#38bdf8" stroke-width="2" stroke-dasharray="4,3" marker-end="url(#arrowSky)" />
+
+  <!-- COLUMN 2: PARSING & NORMALIZATION -->
+  <g transform="translate(266, 72)">
+    <rect width="222" height="458" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="12" y="12" width="198" height="22" rx="6" fill="#0369a1" opacity="0.55" />
+    <text x="111" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#bae6fd">
+      2. PARSE &amp; NORMALIZE
+    </text>
+
+    <!-- Line Parsing -->
+    <rect x="12" y="46" width="198" height="232" rx="8" fill="#082f49" stroke="#0284c7" stroke-width="1.2" />
+    <text x="111" y="65" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.6" font-weight="700" fill="#e0f2fe">
+      Line Parsing &amp; Comments
+    </text>
+    <text x="111" y="86" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#6ee7b7">
+      Blank lines &amp; col-0 '#' comments skip
+    </text>
+    <text x="111" y="102" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#fde68a">
+      Careful: '   #file' has leading space
+    </text>
+    <text x="111" y="116" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#fde68a">
+      so col-0 != '#', trims to pattern '#file'!
+    </text>
+    <text x="111" y="138" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#7dd3fc">
+      Leading/trailing spaces are trimmed
+    </text>
+    <text x="111" y="153" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      ('  pad.txt  ' matches 'pad.txt')
+    </text>
+    <text x="111" y="176" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#cbd5e1">
+      Mid-line '#' stays literal (a#1.txt)
+    </text>
+    <text x="111" y="198" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#cbd5e1">
+      Backslash '\' escapes (\*, \ , \#)
+    </text>
+    <text x="111" y="213" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#94a3b8">
+      (on Linux; Windows uses '\' separator)
+    </text>
+    <text x="111" y="242" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#fca5a5">
+      Single-dot '.' cleans to '.' and is
+    </text>
+    <text x="111" y="256" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#fca5a5">
+      ignored (historical Moby rule)
+    </text>
+
+    <line x1="111" y1="278" x2="111" y2="300" stroke="#38bdf8" stroke-width="1.8" marker-end="url(#arrowSky)" />
+
+    <!-- Path Cleaning -->
+    <rect x="12" y="302" width="198" height="142" rx="8" fill="#172554" stroke="#3b82f6" stroke-width="1.2" />
+    <text x="111" y="321" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.4" font-weight="700" fill="#dbeafe">
+      Path Cleaning (filepath.Clean)
+    </text>
+    <text x="111" y="341" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#93c5fd">
+      Leading '!' parsed as negation flag
+    </text>
+    <text x="111" y="357" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#cbd5e1">
+      Strip leading &amp; trailing '/'
+    </text>
+    <text x="111" y="371" text-anchor="middle" font-family="system-ui, monospace" font-size="7.8" fill="#bae6fd">
+      /root.txt -&gt; root.txt | logs/ -&gt; logs
+    </text>
+    <text x="111" y="391" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      Collapse './' and '../' via Clean:
+    </text>
+    <text x="111" y="405" text-anchor="middle" font-family="system-ui, monospace" font-size="7.8" fill="#bae6fd">
+      sub/./d/../f.txt -&gt; sub/f.txt
+    </text>
+    <text x="111" y="425" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#fde68a">
+      Patterns anchor to context root '/'
+    </text>
+  </g>
+
+  <!-- Connector 2 -> 3 -->
+  <line x1="488" y1="196" x2="510" y2="178" stroke="#fbbf24" stroke-width="2" marker-end="url(#arrowAmber)" />
+
+  <!-- COLUMN 3: EVALUATION & VISIBILITY -->
+  <g transform="translate(512, 72)">
+    <rect width="222" height="458" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="12" y="12" width="198" height="22" rx="6" fill="#9d174d" opacity="0.55" />
+    <text x="111" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#fbcfe8">
+      3. MATCH &amp; EVALUATE
+    </text>
+
+    <!-- Pattern Matching Semantics -->
+    <rect x="12" y="46" width="198" height="232" rx="8" fill="#1e293b" stroke="#64748b" stroke-width="1.2" />
+    <text x="111" y="65" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.6" font-weight="700" fill="#f1f5f9">
+      Moby Pattern Semantics
+    </text>
+    <text x="111" y="86" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#7dd3fc">
+      '*' = 1 segment (stops at '/')
+    </text>
+    <text x="111" y="100" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#7dd3fc">
+      '**' = 0+ segments (a/**/b, **/*.log)
+    </text>
+    <text x="111" y="114" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#7dd3fc">
+      '?' = 1 char; '[a-b]' = range match
+    </text>
+    <text x="111" y="138" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#6ee7b7">
+      '[^a]' = negated class (matches != a)
+    </text>
+    <text x="111" y="153" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fca5a5">
+      '[!a]' = literal '!' OR 'a' (NOT negated!)
+    </text>
+    <text x="111" y="177" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      Case-sensitive on Linux filesystems
+    </text>
+    <text x="111" y="199" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fde68a">
+      Root-anchored vs. .gitignore:
+    </text>
+    <text x="111" y="213" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      'secret.txt' matches root only in
+    </text>
+    <text x="111" y="227" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      Docker (Git matches all subdirs!)
+    </text>
+    <text x="111" y="246" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#94a3b8">
+      Use '**/secret.txt' for nested dirs
+    </text>
+
+    <line x1="111" y1="278" x2="111" y2="300" stroke="#fbbf24" stroke-width="1.8" marker-end="url(#arrowAmber)" />
+
+    <!-- Ordered Evaluation -->
+    <rect x="12" y="302" width="198" height="142" rx="8" fill="#4c0519" stroke="#e11d48" stroke-width="1.2" />
+    <text x="111" y="321" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.4" font-weight="700" fill="#ffe4e6">
+      Last-Matching-Rule Order
+    </text>
+    <text x="111" y="341" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fda4af">
+      Rules run top-to-bottom: last wins!
+    </text>
+    <text x="111" y="361" text-anchor="middle" font-family="system-ui, monospace" font-size="7.8" fill="#6ee7b7">
+      logs/ + !logs/keep.log -&gt; KEPT
+    </text>
+    <text x="111" y="376" text-anchor="middle" font-family="system-ui, monospace" font-size="7.8" fill="#fca5a5">
+      !logs/keep.log + logs/ -&gt; EXCLUDED
+    </text>
+    <text x="111" y="397" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#fde68a">
+      Excluded parent dir + '!dir/sub/f':
+    </text>
+    <text x="111" y="411" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      re-includes descendant in Docker
+    </text>
+    <text x="111" y="425" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      (unlike .gitignore pruned parent dirs)
+    </text>
+  </g>
+
+  <!-- Connector 3 -> 4 -->
+  <line x1="734" y1="196" x2="756" y2="178" stroke="#34d399" stroke-width="2" marker-end="url(#arrowEmerald)" />
+
+  <!-- COLUMN 4: CACHE, SECURITY & PROD -->
+  <g transform="translate(758, 72)">
+    <rect width="222" height="458" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="12" y="12" width="198" height="22" rx="6" fill="#065f46" opacity="0.55" />
+    <text x="111" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#a7f3d0">
+      4. CACHE &amp; SECURITY
+    </text>
+
+    <!-- Effective Source Set & Cache -->
+    <rect x="12" y="46" width="198" height="232" rx="8" fill="#022c22" stroke="#10b981" stroke-width="1.2" />
+    <text x="111" y="65" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.6" font-weight="700" fill="#d1fae5">
+      Effective Inputs &amp; Cache Keys
+    </text>
+    <text x="111" y="86" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#6ee7b7">
+      When .dockerignore itself is excluded:
+    </text>
+    <text x="111" y="102" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      - Excluded-file edit -&gt; CACHED
+    </text>
+    <text x="111" y="116" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      - Comment / no-op rule edit -&gt; CACHED
+    </text>
+    <text x="111" y="130" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#fde68a">
+      - Rule changing active set -&gt; DONE
+    </text>
+    <text x="111" y="156" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fca5a5">
+      If .dockerignore is NOT excluded,
+    </text>
+    <text x="111" y="170" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      any comment edit changes COPY . hash!
+    </text>
+    <text x="111" y="196" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#7dd3fc">
+      Broad COPY . vs. selective COPY:
+    </text>
+    <text x="111" y="210" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      selective COPY ignores unrelated files;
+    </text>
+    <text x="111" y="224" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      verify vertices via --progress=plain
+    </text>
+    <text x="111" y="250" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#94a3b8">
+      Context transfer != final image size
+    </text>
+
+    <line x1="111" y1="278" x2="111" y2="300" stroke="#34d399" stroke-width="1.8" marker-end="url(#arrowEmerald)" />
+
+    <!-- Security & Production Design -->
+    <rect x="12" y="302" width="198" height="142" rx="8" fill="#064e3b" stroke="#34d399" stroke-width="1.2" />
+    <text x="111" y="321" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.4" font-weight="700" fill="#ecfdf5">
+      Security &amp; Production Strategy
+    </text>
+    <text x="111" y="341" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fca5a5">
+      Defense-in-depth != secret manager!
+    </text>
+    <text x="111" y="355" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      RUN rm leaves copied secrets in layers;
+    </text>
+    <text x="111" y="369" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      use RUN --mount=type=secret instead
+    </text>
+    <text x="111" y="391" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#a7f3d0">
+      Allowlist (* + !src/) beats denylist
+    </text>
+    <text x="111" y="405" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#a7f3d0">
+      for strict contexts; audit &lt;df&gt;
+    </text>
+    <text x="111" y="419" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#fde68a">
+      overrides &amp; COPY --exclude per-step
+    </text>
+  </g>
+
+  <!-- Bottom Principle Footer -->
+  <rect x="20" y="544" width="960" height="58" rx="10" fill="#0f172a" stroke="#334155" stroke-width="1.2" />
+  <text x="500" y="567" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.0" font-weight="700" fill="#f8fafc">
+    Engineering Principle: Treat .dockerignore as a Context-Scoping Filter, Not a Universal Pipeline or Complete Secret Boundary.
+  </text>
+  <text x="500" y="586" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.7" fill="#cbd5e1">
+    Verify patterns against Moby matcher rules, exclude .dockerignore &amp; Dockerfile from COPY . ., and use RUN --mount=type=secret for credentials.
+  </text>
+</svg>
