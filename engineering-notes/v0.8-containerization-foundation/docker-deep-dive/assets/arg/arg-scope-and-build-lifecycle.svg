@@ -1,0 +1,338 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 620" width="100%" height="100%" role="img" aria-labelledby="svg-title svg-desc">
+  <title id="svg-title">Dockerfile ARG Scope, Stage Redeclaration, Cache Lookup, Platform/Proxy Rules, and Secret Lifecycle</title>
+  <desc id="svg-desc">Architectural diagram separating four lifecycle stages for Dockerfile ARG: (1) Global pre-FROM declarations, CLI --build-arg inputs, automatic BUILD/TARGET platform ARGs, predefined proxy ARGs, and unset versus empty rules; (2) Stage boundary resets on FROM, redeclaration with or without defaults, independent versus derived stage inheritance, and ARG/ENV precedence; (3) Build consumption in frontend substitution and RUN, first-use and downstream RUN cache invalidation, and proxy cache exemption; and (4) Image metadata visibility (history, LABEL, provenance vs absent Config.Env) and BuildKit secret mounts as the alternative for credentials.</desc>
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b0f19" />
+      <stop offset="100%" stop-color="#111827" />
+    </linearGradient>
+    <filter id="dropShadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000000" flood-opacity="0.45" />
+    </filter>
+    <marker id="arrowIndigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#818cf8" />
+    </marker>
+    <marker id="arrowSky" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
+    </marker>
+    <marker id="arrowAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24" />
+    </marker>
+    <marker id="arrowEmerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399" />
+    </marker>
+  </defs>
+
+  <!-- Canvas Background -->
+  <rect width="1000" height="620" rx="16" fill="url(#bgGrad)" stroke="#1f2937" stroke-width="1.5" />
+
+  <!-- Title & Subtitle -->
+  <text x="500" y="34" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="19" font-weight="700" fill="#f8fafc" letter-spacing="0.2">
+    ARG Scope, Stage Inheritance, BuildKit Cache &amp; Metadata Lifecycle
+  </text>
+  <text x="500" y="54" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" fill="#cbd5e1">
+    Pre-FROM global arguments, stage redeclaration, first-use cache invalidation, platform/proxy rules, and artifact visibility
+  </text>
+
+  <!-- COLUMN 1: GLOBAL ARG & CLI INPUT -->
+  <g transform="translate(20, 72)">
+    <rect width="222" height="458" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="12" y="12" width="198" height="22" rx="6" fill="#4338ca" opacity="0.5" />
+    <text x="111" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.2" font-weight="700" fill="#c7d2fe">
+      1. GLOBAL &amp; CLI INPUT
+    </text>
+
+    <!-- Pre-FROM & Built-in Args -->
+    <rect x="12" y="46" width="198" height="224" rx="8" fill="#1e1b4b" stroke="#6366f1" stroke-width="1.2" />
+    <text x="111" y="65" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#e0e7ff">
+      Global Pre-FROM &amp; CLI
+    </text>
+    <text x="111" y="85" text-anchor="middle" font-family="system-ui, monospace" font-size="8.8" fill="#c7d2fe">
+      ARG BASE_TAG=3.20
+    </text>
+    <text x="111" y="101" text-anchor="middle" font-family="system-ui, monospace" font-size="8.8" fill="#c7d2fe">
+      FROM --platform=$BUILDPLATFORM
+    </text>
+    <text x="111" y="121" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#7dd3fc">
+      Automatic Platform (global):
+    </text>
+    <text x="111" y="136" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" fill="#bae6fd">
+      BUILD* / TARGET* (OS, ARCH, VAR)
+    </text>
+    <text x="111" y="157" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#fde68a">
+      Predefined Proxy ARGs:
+    </text>
+    <text x="111" y="172" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" fill="#fef3c7">
+      HTTP_PROXY, HTTPS_PROXY, NO_PROXY...
+    </text>
+    <text x="111" y="193" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#e0e7ff">
+      CLI: --build-arg K=V or K
+    </text>
+    <text x="111" y="210" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" fill="#6ee7b7">
+      Host-forwarded K: set/empty passes;
+    </text>
+    <text x="111" y="224" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" fill="#fca5a5">
+      unset on host stays UNSET
+    </text>
+    <text x="111" y="246" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" fill="#94a3b8">
+      Bare ARG X is unset; --build-arg
+    </text>
+    <text x="111" y="260" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" fill="#94a3b8">
+      X="" creates defined empty value
+    </text>
+
+    <path d="M 111 270 L 111 296" fill="none" stroke="#818cf8" stroke-width="2" marker-end="url(#arrowIndigo)" />
+
+    <!-- Stage Boundary Reset -->
+    <rect x="12" y="300" width="198" height="144" rx="8" fill="#451a03" stroke="#f59e0b" stroke-width="1.2" />
+    <text x="111" y="320" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.8" font-weight="700" fill="#fef3c7">
+      FROM Resets Stage Scope
+    </text>
+    <text x="111" y="342" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#fde68a">
+      Pre-FROM ARG &amp; BUILD*/TARGET*
+    </text>
+    <text x="111" y="357" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#fde68a">
+      go out of scope inside new stage
+    </text>
+    <text x="111" y="379" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#fca5a5">
+      Unredeclared reference -&gt; unset
+    </text>
+    <text x="111" y="395" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" fill="#fda4af">
+      (Frontend emits UndefinedVar warn)
+    </text>
+    <text x="111" y="420" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" fill="#cbd5e1">
+      Must redeclare inside target stage
+    </text>
+    <text x="111" y="434" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" fill="#cbd5e1">
+      to access value in RUN / LABEL
+    </text>
+  </g>
+
+  <!-- Connector 1 -> 2 -->
+  <path d="M 242 290 L 262 165" fill="none" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrowSky)" />
+
+  <!-- COLUMN 2: STAGE REDECLARATION & ENV -->
+  <g transform="translate(266, 72)">
+    <rect width="222" height="458" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="12" y="12" width="198" height="22" rx="6" fill="#0369a1" opacity="0.55" />
+    <text x="111" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.2" font-weight="700" fill="#bae6fd">
+      2. STAGE SCOPE &amp; ENV
+    </text>
+
+    <!-- Stage Redeclaration & Inheritance -->
+    <rect x="12" y="46" width="198" height="206" rx="8" fill="#0c4a6e" stroke="#0284c7" stroke-width="1.3" />
+    <text x="111" y="65" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#f0f9ff">
+      Redeclaration &amp; Stages
+    </text>
+    <text x="111" y="86" text-anchor="middle" font-family="system-ui, monospace" font-size="8.8" fill="#7dd3fc">
+      ARG G_VAR          # inherits global
+    </text>
+    <text x="111" y="103" text-anchor="middle" font-family="system-ui, monospace" font-size="8.8" fill="#7dd3fc">
+      ARG G_VAR=s_def    # stage fallback
+    </text>
+    <text x="111" y="123" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#6ee7b7">
+      CLI --build-arg overrides stage def!
+    </text>
+    <text x="111" y="145" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#e0f2fe">
+      Derived stage (FROM s1 AS s2):
+    </text>
+    <text x="111" y="160" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" fill="#bae6fd">
+      inherits ARGs active in s1
+    </text>
+    <text x="111" y="182" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#e0f2fe">
+      Independent stage (FROM img):
+    </text>
+    <text x="111" y="197" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" fill="#fca5a5">
+      isolated from earlier stages
+    </text>
+    <text x="111" y="220" text-anchor="middle" font-family="system-ui, monospace" font-size="8.8" fill="#7dd3fc">
+      ARG M1=1 M2=2  (multi-key OK)
+    </text>
+    <text x="111" y="239" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" fill="#94a3b8">
+      ARG active from declaration line on
+    </text>
+
+    <path d="M 111 252 L 111 278" fill="none" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrowSky)" />
+
+    <!-- ARG / ENV Precedence -->
+    <rect x="12" y="282" width="198" height="162" rx="8" fill="#1e293b" stroke="#38bdf8" stroke-width="1.2" />
+    <text x="111" y="301" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.8" font-weight="700" fill="#e0f2fe">
+      ARG &amp; ENV Interaction
+    </text>
+    <text x="111" y="322" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#6ee7b7">
+      Promote explicitly: ENV VER=$VER
+    </text>
+    <text x="111" y="344" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#e2e8f0">
+      Case A (ARG X then ENV X):
+    </text>
+    <text x="111" y="359" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" fill="#bae6fd">
+      ENV X wins LABEL, RUN &amp; Config.Env
+    </text>
+    <text x="111" y="381" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#fde68a">
+      Case B (ENV X then ARG X):
+    </text>
+    <text x="111" y="396" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" fill="#fef3c7">
+      dockerfile:1.20 / BK v0.26.2:
+    </text>
+    <text x="111" y="411" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" fill="#fef3c7">
+      ARG wins LABEL &amp; RUN printenv;
+    </text>
+    <text x="111" y="426" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" fill="#cbd5e1">
+      Config.Env &amp; runtime keep ENV!
+    </text>
+  </g>
+
+  <!-- Connector 2 -> 3 -->
+  <path d="M 488 180 L 508 160" fill="none" stroke="#fbbf24" stroke-width="2" marker-end="url(#arrowAmber)" />
+
+  <!-- COLUMN 3: CONSUMPTION & CACHE LOOKUP -->
+  <g transform="translate(512, 72)">
+    <rect width="222" height="458" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="12" y="12" width="198" height="22" rx="6" fill="#0f766e" opacity="0.55" />
+    <text x="111" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.2" font-weight="700" fill="#99f6e4">
+      3. CONSUMPTION &amp; CACHE
+    </text>
+
+    <!-- Build Consumption -->
+    <rect x="12" y="46" width="198" height="178" rx="8" fill="#1e293b" stroke="#0d9488" stroke-width="1.2" />
+    <text x="111" y="65" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#ccfbf1">
+      Build-Time Consumption
+    </text>
+    <text x="111" y="87" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#e2e8f0">
+      Frontend expands $ARG in WORKDIR,
+    </text>
+    <text x="111" y="102" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#e2e8f0">
+      LABEL, COPY, ADD, ENV, USER...
+    </text>
+    <text x="111" y="124" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#6ee7b7">
+      Shell RUN expands $ARG from step env
+    </text>
+    <text x="111" y="141" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#fde68a">
+      Exec RUN ["/bin/echo","$A"] -&gt; $A
+    </text>
+    <text x="111" y="164" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#7dd3fc">
+      Platform ARGs in RUN need stage
+    </text>
+    <text x="111" y="179" text-anchor="middle" font-family="system-ui, monospace" font-size="8.5" fill="#7dd3fc">
+      ARG TARGETARCH  (without value)
+    </text>
+    <text x="111" y="202" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" fill="#94a3b8">
+      Undeclared proxy works in RUN env
+    </text>
+
+    <path d="M 111 224 L 111 250" fill="none" stroke="#34d399" stroke-width="2" marker-end="url(#arrowEmerald)" />
+
+    <!-- Cache Lookup & Exceptions -->
+    <rect x="12" y="254" width="198" height="190" rx="8" fill="#451a03" stroke="#f59e0b" stroke-width="1.2" />
+    <text x="111" y="273" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.8" font-weight="700" fill="#fef3c7">
+      BuildKit Cache Boundaries
+    </text>
+    <text x="111" y="295" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#e2e8f0">
+      No miss at ARG definition alone;
+    </text>
+    <text x="111" y="310" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#fde68a">
+      invalidates at first consumption!
+    </text>
+    <text x="111" y="332" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#fca5a5">
+      Active ARG enters ALL later RUN
+    </text>
+    <text x="111" y="347" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#fca5a5">
+      env keys (even if unreferenced!)
+    </text>
+    <text x="111" y="369" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#6ee7b7">
+      Defer volatile ARG below heavy RUN
+    </text>
+    <text x="111" y="391" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" fill="#bae6fd">
+      Proxy ARGs skip cache/history UNLESS
+    </text>
+    <text x="111" y="406" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" fill="#bae6fd">
+      declared explicitly with ARG line
+    </text>
+    <text x="111" y="427" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" fill="#94a3b8">
+      (Behavior tied to BK v0.26.2)
+    </text>
+  </g>
+
+  <!-- Connector 3 -> 4 -->
+  <path d="M 734 200 L 754 160" fill="none" stroke="#34d399" stroke-width="2" marker-end="url(#arrowEmerald)" />
+
+  <!-- COLUMN 4: ARTIFACT VISIBILITY & SECURITY -->
+  <g transform="translate(758, 72)">
+    <rect width="222" height="458" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="12" y="12" width="198" height="22" rx="6" fill="#065f46" opacity="0.55" />
+    <text x="111" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.2" font-weight="700" fill="#a7f3d0">
+      4. ARTIFACTS &amp; SECRETS
+    </text>
+
+    <!-- Visibility & Runtime Boundary -->
+    <rect x="12" y="46" width="198" height="206" rx="8" fill="#064e3b" stroke="#10b981" stroke-width="1.2" />
+    <text x="111" y="65" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#ecfdf5">
+      Metadata &amp; Runtime Scope
+    </text>
+    <text x="111" y="87" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#a7f3d0">
+      Unpromoted ARG stays OUT of:
+    </text>
+    <text x="111" y="102" text-anchor="middle" font-family="system-ui, monospace" font-size="8.8" fill="#6ee7b7">
+      Config.Env &amp; container runtime env
+    </text>
+    <text x="111" y="125" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#fda4af" font-weight="600">
+      YET remains inspectable in:
+    </text>
+    <text x="111" y="142" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#fecdd3">
+      1. image config history[].created_by
+    </text>
+    <text x="111" y="158" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#fecdd3">
+      2. LABEL org.opencontainers...
+    </text>
+    <text x="111" y="174" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#fecdd3">
+      3. Provenance attestations (if built)
+    </text>
+    <text x="111" y="198" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" fill="#d1fae5">
+      ARG alone does not add filesystem
+    </text>
+    <text x="111" y="213" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" fill="#d1fae5">
+      diff tar layers; RUN writes files
+    </text>
+    <text x="111" y="236" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" fill="#94a3b8">
+      Use ENV PROMOTE=$ARG to persist
+    </text>
+
+    <path d="M 111 252 L 111 278" fill="none" stroke="#34d399" stroke-width="2" marker-end="url(#arrowEmerald)" />
+
+    <!-- Secret Alternative -->
+    <rect x="12" y="282" width="198" height="162" rx="8" fill="#4c0519" stroke="#f43f5e" stroke-width="1.2" />
+    <text x="111" y="301" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.8" font-weight="700" fill="#fecdd3">
+      Secret Hygiene Boundary
+    </text>
+    <text x="111" y="323" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#fda4af">
+      Do NOT pass secrets via --build-arg
+    </text>
+    <text x="111" y="344" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.8" fill="#6ee7b7">
+      Use BuildKit secret mounts (Ch 05):
+    </text>
+    <text x="111" y="360" text-anchor="middle" font-family="system-ui, monospace" font-size="8.5" fill="#a7f3d0">
+      RUN --mount=type=secret,id=tok
+    </text>
+    <text x="111" y="381" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" fill="#e2e8f0">
+      Use --no-cache / CACHEBUST when
+    </text>
+    <text x="111" y="396" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" fill="#e2e8f0">
+      rotated secret bytes must re-run
+    </text>
+    <text x="111" y="418" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" fill="#fda4af">
+      Mounts alone don't stop copy/log leaks;
+    </text>
+    <text x="111" y="432" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" fill="#94a3b8">
+      compromised ARG -&gt; rebuild &amp; rotate
+    </text>
+  </g>
+
+  <!-- Footer -->
+  <rect x="20" y="546" width="960" height="54" rx="8" fill="#111827" stroke="#1f2937" stroke-width="1" />
+  <text x="500" y="568" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.4" font-weight="600" fill="#e2e8f0">
+    Engineering Principle: Scope ARG explicitly to each stage, promote only non-secret values to ENV, and keep volatile ARGs below heavy RUN steps.
+  </text>
+  <text x="500" y="587" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" fill="#94a3b8">
+    Absence from Config.Env does not make ARG confidential: history records and LABELs preserve values; use --mount=type=secret for credentials.
+  </text>
+</svg>
