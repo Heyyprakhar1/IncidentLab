@@ -1,0 +1,347 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 620" width="100%" height="100%" role="img" aria-labelledby="svg-title svg-desc">
+  <title id="svg-title">Dockerfile COPY vs. ADD Source Resolution, BuildKit Execution, and Production Decision Lifecycle</title>
+  <desc id="svg-desc">Four-column architectural diagram comparing Dockerfile COPY and ADD: (1) source planes and input boundaries across build context, .dockerignore, --from stages/images/named contexts, HTTP/HTTPS, and Git URLs; (2) instruction selection rules including exclusive COPY --from and --parents flags vs ADD magic-byte tar extraction, --unpack, --checksum, --keep-git-dir, and RUN --mount=type=secret alternatives; (3) BuildKit processing, filesystem modes, 0600 HTTP defaults, overlayfs copy-up vs atomic --chown, mtime-ignoring cache keys, and OCI diff_ids vs manifest/index identity; and (4) security, supply-chain trust boundaries, and production decision principles.</desc>
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b0f19" />
+      <stop offset="100%" stop-color="#111827" />
+    </linearGradient>
+    <filter id="dropShadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000000" flood-opacity="0.45" />
+    </filter>
+    <marker id="arrowIndigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#818cf8" />
+    </marker>
+    <marker id="arrowSky" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
+    </marker>
+    <marker id="arrowAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24" />
+    </marker>
+    <marker id="arrowEmerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399" />
+    </marker>
+  </defs>
+
+  <!-- Canvas Background -->
+  <rect width="1000" height="620" rx="16" fill="url(#bgGrad)" stroke="#1f2937" stroke-width="1.5" />
+
+  <!-- Title & Subtitle -->
+  <text x="500" y="34" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="18.0" font-weight="700" fill="#f8fafc" letter-spacing="0.2">
+    COPY vs. ADD: Source Resolution, BuildKit Execution &amp; Production Decision Lifecycle
+  </text>
+  <text x="500" y="54" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.0" fill="#cbd5e1">
+    Source planes &amp; .dockerignore boundaries, instruction capabilities, magic-byte extraction vs. literal transfer, cache keys, and supply-chain controls
+  </text>
+
+  <!-- COLUMN 1: SOURCE PLANES & BOUNDARIES -->
+  <g transform="translate(20, 72)">
+    <rect width="222" height="458" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="12" y="12" width="198" height="22" rx="6" fill="#4338ca" opacity="0.55" />
+    <text x="111" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#c7d2fe">
+      1. SOURCE PLANES &amp; BOUNDARIES
+    </text>
+
+    <!-- Local & Stage Inputs -->
+    <rect x="12" y="46" width="198" height="232" rx="8" fill="#1e1b4b" stroke="#6366f1" stroke-width="1.2" />
+    <text x="111" y="65" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.6" font-weight="700" fill="#e0e7ff">
+      Local Context &amp; --from Sources
+    </text>
+    <text x="111" y="86" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#c7d2fe">
+      Default build context (COPY &amp; ADD):
+    </text>
+    <text x="111" y="100" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      filtered by .dockerignore (last rule wins)
+    </text>
+    <text x="111" y="114" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      &amp; bounded to context root (no ../ escape)
+    </text>
+    <text x="111" y="138" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#6ee7b7">
+      Stage / External OCI (--from, COPY):
+    </text>
+    <text x="111" y="152" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      bypasses .dockerignore; &lt;src&gt; resolves
+    </text>
+    <text x="111" y="166" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      from source root '/' (ignores WORKDIR)
+    </text>
+    <text x="111" y="190" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#7dd3fc">
+      Named context (--build-context):
+    </text>
+    <text x="111" y="204" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      external dir, OCI image, or URL/Git
+    </text>
+    <text x="111" y="218" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      using its own root &amp; .dockerignore
+    </text>
+    <text x="111" y="244" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#fde68a">
+      &lt;dest&gt; on both COPY &amp; ADD resolves
+    </text>
+    <text x="111" y="258" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#fde68a">
+      relative to current stage WORKDIR
+    </text>
+
+    <line x1="111" y1="278" x2="111" y2="300" stroke="#818cf8" stroke-width="1.8" marker-end="url(#arrowIndigo)" />
+
+    <!-- Remote Sources (ADD Only) -->
+    <rect x="12" y="302" width="198" height="142" rx="8" fill="#451a03" stroke="#f59e0b" stroke-width="1.2" />
+    <text x="111" y="321" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.4" font-weight="700" fill="#fef3c7">
+      Remote Sources (ADD Only)
+    </text>
+    <text x="111" y="341" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fde68a">
+      HTTP/HTTPS URLs bypass .dockerignore;
+    </text>
+    <text x="111" y="355" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fde68a">
+      saved literally unless --unpack=true
+    </text>
+    <text x="111" y="375" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fcd34d">
+      Git URLs (#ref:subdir): #branch / #tag
+    </text>
+    <text x="111" y="389" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fcd34d">
+      are mutable; pin 40-char commit SHA
+    </text>
+    <text x="111" y="409" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#fca5a5">
+      Auth via HTTP_AUTH_* / GIT_AUTH_* /
+    </text>
+    <text x="111" y="423" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#fca5a5">
+      --ssh (never embed user:pass in URL!)
+    </text>
+  </g>
+
+  <!-- Connector 1 -> 2 -->
+  <line x1="242" y1="196" x2="264" y2="178" stroke="#38bdf8" stroke-width="2" stroke-dasharray="4,3" marker-end="url(#arrowSky)" />
+
+  <!-- COLUMN 2: INSTRUCTION SELECTION -->
+  <g transform="translate(266, 72)">
+    <rect width="222" height="458" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="12" y="12" width="198" height="22" rx="6" fill="#0369a1" opacity="0.55" />
+    <text x="111" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#bae6fd">
+      2. INSTRUCTION SELECTION
+    </text>
+
+    <!-- COPY Capabilities -->
+    <rect x="12" y="46" width="198" height="232" rx="8" fill="#082f49" stroke="#0284c7" stroke-width="1.2" />
+    <text x="111" y="65" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.6" font-weight="700" fill="#e0f2fe">
+      Default Choice: COPY
+    </text>
+    <text x="111" y="86" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#6ee7b7">
+      Explicit file &amp; directory transfer
+    </text>
+    <text x="111" y="100" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      No implicit tar unpack or network pull
+    </text>
+    <text x="111" y="122" text-anchor="middle" font-family="system-ui, monospace" font-size="8.0" fill="#7dd3fc">
+      COPY app.tar.gz /app/ -> literal file
+    </text>
+    <text x="111" y="144" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fde68a">
+      Exclusive COPY flags (fail on ADD):
+    </text>
+    <text x="111" y="159" text-anchor="middle" font-family="system-ui, monospace" font-size="8.0" fill="#fde68a">
+      --from=&lt;stage|image|context&gt;
+    </text>
+    <text x="111" y="174" text-anchor="middle" font-family="system-ui, monospace" font-size="8.0" fill="#fde68a">
+      --parents (1.20+ path tree keep)
+    </text>
+    <text x="111" y="198" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#cbd5e1">
+      Shared BuildKit flags (COPY &amp; ADD):
+    </text>
+    <text x="111" y="213" text-anchor="middle" font-family="system-ui, monospace" font-size="7.9" fill="#bae6fd">
+      --chown  --chmod  --link  --exclude
+    </text>
+    <text x="111" y="238" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#94a3b8">
+      Prefer COPY for app source, manifests,
+    </text>
+    <text x="111" y="252" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#94a3b8">
+      and all multi-stage artifact moves
+    </text>
+
+    <line x1="111" y1="278" x2="111" y2="300" stroke="#38bdf8" stroke-width="1.8" marker-end="url(#arrowSky)" />
+
+    <!-- ADD & RUN Selection -->
+    <rect x="12" y="302" width="198" height="142" rx="8" fill="#172554" stroke="#3b82f6" stroke-width="1.2" />
+    <text x="111" y="321" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.4" font-weight="700" fill="#dbeafe">
+      Specialized: ADD or RUN
+    </text>
+    <text x="111" y="341" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#93c5fd">
+      ADD local tar: auto-extracts; override
+    </text>
+    <text x="111" y="355" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#93c5fd">
+      with --unpack=false (1.17+) or COPY
+    </text>
+    <text x="111" y="375" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fde68a">
+      ADD remote: --checksum + --unpack=true
+    </text>
+    <text x="111" y="389" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fde68a">
+      or Git fetch with --keep-git-dir=true
+    </text>
+    <text x="111" y="409" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#6ee7b7">
+      Use RUN (--mount=type=secret) for .zip,
+    </text>
+    <text x="111" y="423" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#6ee7b7">
+      GPG/Cosign checks, or single-layer rm
+    </text>
+  </g>
+
+  <!-- Connector 2 -> 3 -->
+  <line x1="488" y1="196" x2="510" y2="178" stroke="#fbbf24" stroke-width="2" marker-end="url(#arrowAmber)" />
+
+  <!-- COLUMN 3: BUILDKIT & LAYER OUTCOMES -->
+  <g transform="translate(512, 72)">
+    <rect width="222" height="458" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="12" y="12" width="198" height="22" rx="6" fill="#9d174d" opacity="0.55" />
+    <text x="111" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#fbcfe8">
+      3. BUILDKIT &amp; LAYER OUTCOMES
+    </text>
+
+    <!-- Filesystem & Metadata Effects -->
+    <rect x="12" y="46" width="198" height="232" rx="8" fill="#1e293b" stroke="#64748b" stroke-width="1.2" />
+    <text x="111" y="65" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.6" font-weight="700" fill="#f1f5f9">
+      Extraction, Modes &amp; Ownership
+    </text>
+    <text x="111" y="86" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fde68a">
+      ADD sniffs magic bytes (NOT suffix!):
+    </text>
+    <text x="111" y="100" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      tar, tar.gz/bz2/xz/zst extract; .zip,
+    </text>
+    <text x="111" y="114" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      plain .gz, &amp; 0-byte files stay literal
+    </text>
+    <text x="111" y="138" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#7dd3fc">
+      Default ownership is 0:0 (ignores USER)
+    </text>
+    <text x="111" y="153" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fca5a5">
+      Remote HTTP ADD defaults to mode 0600!
+    </text>
+    <text x="111" y="168" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      (add --chmod=0755/0644 when needed)
+    </text>
+    <text x="111" y="192" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#6ee7b7">
+      --chown/--chmod act inside copy layer
+    </text>
+    <text x="111" y="206" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      (avoids overlayfs RUN chown copy-up)
+    </text>
+    <text x="111" y="229" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#fda4af">
+      --link rejects named --chown (use UID:GID)
+    </text>
+    <text x="111" y="244" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#94a3b8">
+      Unpacked tar members keep tar modes
+    </text>
+    <text x="111" y="258" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#94a3b8">
+      (even with --chmod in BuildKit v0.26.2)
+    </text>
+
+    <line x1="111" y1="278" x2="111" y2="300" stroke="#fbbf24" stroke-width="1.8" marker-end="url(#arrowAmber)" />
+
+    <!-- Cache Keys & Image Identity -->
+    <rect x="12" y="302" width="198" height="142" rx="8" fill="#4c0519" stroke="#e11d48" stroke-width="1.2" />
+    <text x="111" y="321" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.4" font-weight="700" fill="#ffe4e6">
+      Cache Keys &amp; OCI Identity
+    </text>
+    <text x="111" y="341" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fda4af">
+      Local COPY/ADD ignore mtime (touch
+    </text>
+    <text x="111" y="355" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fda4af">
+      stays CACHED); bytes/mode/flags bust
+    </text>
+    <text x="111" y="375" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fde68a">
+      HTTP Last-Modified re-fetches, same
+    </text>
+    <text x="111" y="389" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fde68a">
+      bytes keep copy &amp; downstream CACHED
+    </text>
+    <text x="111" y="409" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      Separate rootfs.diff_ids, config JSON,
+    </text>
+    <text x="111" y="423" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      platform manifest, &amp; outer index .Id
+    </text>
+  </g>
+
+  <!-- Connector 3 -> 4 -->
+  <line x1="734" y1="196" x2="756" y2="178" stroke="#34d399" stroke-width="2" marker-end="url(#arrowEmerald)" />
+
+  <!-- COLUMN 4: SECURITY & PRODUCTION -->
+  <g transform="translate(758, 72)">
+    <rect width="222" height="458" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="12" y="12" width="198" height="22" rx="6" fill="#065f46" opacity="0.55" />
+    <text x="111" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#a7f3d0">
+      4. SECURITY &amp; PRODUCTION
+    </text>
+
+    <!-- Trust & Supply-Chain Guardrails -->
+    <rect x="12" y="46" width="198" height="232" rx="8" fill="#022c22" stroke="#10b981" stroke-width="1.2" />
+    <text x="111" y="65" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.6" font-weight="700" fill="#d1fae5">
+      Security &amp; Trust Boundaries
+    </text>
+    <text x="111" y="86" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fca5a5">
+      Never COPY secrets (.env / keys):
+    </text>
+    <text x="111" y="100" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      RUN rm only creates a whiteout; blob
+    </text>
+    <text x="111" y="114" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      stays inside earlier layer tarballs
+    </text>
+    <text x="111" y="138" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fde68a">
+      Untrusted tar unpack risks: symlinks,
+    </text>
+    <text x="111" y="152" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      setuid/0777 bits, overwrites, &amp; bombs
+    </text>
+    <text x="111" y="176" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#7dd3fc">
+      --checksum checks byte integrity,
+    </text>
+    <text x="111" y="190" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      NOT publisher authenticity (verify sigs)
+    </text>
+    <text x="111" y="214" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#6ee7b7">
+      .dockerignore helps exclude files, yet
+    </text>
+    <text x="111" y="228" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#cbd5e1">
+      is not a standalone security boundary
+    </text>
+    <text x="111" y="250" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#94a3b8">
+      Pinned inputs alone != byte-identical
+    </text>
+    <text x="111" y="264" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#94a3b8">
+      outer images (metadata/attestations)
+    </text>
+
+    <line x1="111" y1="278" x2="111" y2="300" stroke="#34d399" stroke-width="1.8" marker-end="url(#arrowEmerald)" />
+
+    <!-- Production Checklist -->
+    <rect x="12" y="302" width="198" height="142" rx="8" fill="#064e3b" stroke="#34d399" stroke-width="1.2" />
+    <text x="111" y="321" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.4" font-weight="700" fill="#ecfdf5">
+      Production Decision Rules
+    </text>
+    <text x="111" y="341" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#a7f3d0">
+      1. COPY + .dockerignore for app files
+    </text>
+    <text x="111" y="357" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#a7f3d0">
+      2. COPY --from for stages &amp; contexts
+    </text>
+    <text x="111" y="373" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fde68a">
+      3. ADD only for deliberate tar unpack
+    </text>
+    <text x="111" y="388" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.0" fill="#fde68a">
+      or --checksum-verified HTTP/Git fetch
+    </text>
+    <text x="111" y="406" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#7dd3fc">
+      4. RUN --mount=type=secret when
+    </text>
+    <text x="111" y="420" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.9" fill="#7dd3fc">
+      custom auth, sigs, or cleanup apply
+    </text>
+  </g>
+
+  <!-- Bottom Principle Footer -->
+  <rect x="20" y="544" width="960" height="58" rx="10" fill="#0f172a" stroke="#334155" stroke-width="1.2" />
+  <text x="500" y="567" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.0" font-weight="700" fill="#f8fafc">
+    Engineering Principle: Default to COPY for Explicit Local &amp; Cross-Stage Transfers; Use ADD Only for Deliberate Unpacking or Verified Remote Fetch.
+  </text>
+  <text x="500" y="586" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.7" fill="#cbd5e1">
+    Switch to RUN + --mount=type=secret (or multi-stage COPY --from) whenever downloads need custom headers, cryptographic signatures, non-tar formats, or single-layer cleanup.
+  </text>
+</svg>
