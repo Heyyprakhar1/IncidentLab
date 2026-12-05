@@ -1,0 +1,347 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 620" width="100%" height="100%" role="img" aria-labelledby="svg-title svg-desc">
+  <title id="svg-title">Dockerfile USER Identity, Resolution, Image Metadata, Runtime Overrides, and Security Boundaries</title>
+  <desc id="svg-desc">Four-column architectural diagram explaining the Dockerfile USER lifecycle: (1) USER declaration and Linux UID/GID resolution via /etc/passwd and /etc/group versus numeric bypass; (2) build-time RUN identity, COPY/WORKDIR ownership separation, OCI config.User metadata, and multi-stage inheritance; (3) runtime overrides in Docker CLI, Docker Compose, and Kubernetes securityContext; and (4) kernel numeric credential enforcement, filesystem permissions, and defense-in-depth security boundaries.</desc>
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b0f19" />
+      <stop offset="100%" stop-color="#111827" />
+    </linearGradient>
+    <filter id="dropShadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000000" flood-opacity="0.45" />
+    </filter>
+    <marker id="arrowIndigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#818cf8" />
+    </marker>
+    <marker id="arrowSky" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
+    </marker>
+    <marker id="arrowAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24" />
+    </marker>
+    <marker id="arrowEmerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399" />
+    </marker>
+  </defs>
+
+  <!-- Canvas Background -->
+  <rect width="1000" height="620" rx="16" fill="url(#bgGrad)" stroke="#1f2937" stroke-width="1.5" />
+
+  <!-- Title & Subtitle -->
+  <text x="500" y="34" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="18.5" font-weight="700" fill="#f8fafc" letter-spacing="0.2">
+    USER Identity Resolution, Build Metadata, Runtime Overrides &amp; Security Boundaries
+  </text>
+  <text x="500" y="54" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#cbd5e1">
+    Userspace name lookup vs. numeric kernel credentials, OCI config.User, orchestrator overrides, and least-privilege controls
+  </text>
+
+  <!-- COLUMN 1: USER DECLARATION & RESOLUTION -->
+  <g transform="translate(20, 72)">
+    <rect width="222" height="458" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="12" y="12" width="198" height="22" rx="6" fill="#4338ca" opacity="0.55" />
+    <text x="111" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#c7d2fe">
+      1. DECLARATION &amp; RESOLUTION
+    </text>
+
+    <!-- Syntax & DB Lookup -->
+    <rect x="12" y="46" width="198" height="214" rx="8" fill="#1e1b4b" stroke="#6366f1" stroke-width="1.2" />
+    <text x="111" y="65" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.8" font-weight="700" fill="#e0e7ff">
+      USER Syntax &amp; Name Lookup
+    </text>
+    <text x="111" y="85" text-anchor="middle" font-family="system-ui, monospace" font-size="8.6" fill="#c7d2fe">
+      USER appuser | appuser:appgrp
+    </text>
+    <text x="111" y="101" text-anchor="middle" font-family="system-ui, monospace" font-size="8.6" fill="#c7d2fe">
+      USER 10001   | 10001:10001
+    </text>
+    <text x="111" y="121" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.4" fill="#7dd3fc">
+      Supports $ARG/$ENV substitution
+    </text>
+    <text x="111" y="142" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" fill="#e0e7ff" font-weight="600">
+      Userspace Account Databases:
+    </text>
+    <text x="111" y="157" text-anchor="middle" font-family="system-ui, monospace" font-size="8.3" fill="#bae6fd">
+      /etc/passwd  &amp;  /etc/group
+    </text>
+    <text x="111" y="178" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.3" fill="#6ee7b7">
+      Named user only: loads primary GID
+    </text>
+    <text x="111" y="192" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.3" fill="#6ee7b7">
+      plus /etc/group supplementary GIDs
+    </text>
+    <text x="111" y="213" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.3" fill="#fde68a">
+      Explicit :group or :GID sets primary
+    </text>
+    <text x="111" y="227" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.3" fill="#fde68a">
+      GID and omits supplementary GIDs
+    </text>
+    <text x="111" y="248" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#94a3b8">
+      USER never creates accounts or dirs
+    </text>
+
+    <path d="M 111 260 L 111 286" fill="none" stroke="#818cf8" stroke-width="2" marker-end="url(#arrowIndigo)" />
+
+    <!-- Missing Entries & Numeric Bypass -->
+    <rect x="12" y="290" width="198" height="154" rx="8" fill="#451a03" stroke="#f59e0b" stroke-width="1.2" />
+    <text x="111" y="309" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.6" font-weight="700" fill="#fef3c7">
+      Numeric Bypass vs. Missing
+    </text>
+    <text x="111" y="330" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.4" fill="#fde68a">
+      Numeric UID (no passwd entry):
+    </text>
+    <text x="111" y="345" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#e2e8f0">
+      Runs without lookup; if no :GID,
+    </text>
+    <text x="111" y="359" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#fca5a5">
+      GID defaults to 0 and HOME=/
+    </text>
+    <text x="111" y="379" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#cbd5e1">
+      getpwuid / whoami / SSH can fail
+    </text>
+    <text x="111" y="401" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.4" fill="#fca5a5" font-weight="600">
+      Missing named user/group:
+    </text>
+    <text x="111" y="416" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#fecdd3">
+      Metadata-only builds config.User,
+    </text>
+    <text x="111" y="430" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#fecdd3">
+      then fails at RUN or container start
+    </text>
+  </g>
+
+  <!-- Connector 1 -> 2 -->
+  <path d="M 242 190 L 262 165" fill="none" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrowSky)" />
+
+  <!-- COLUMN 2: BUILD IDENTITY & OCI CONFIG -->
+  <g transform="translate(266, 72)">
+    <rect width="222" height="458" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="12" y="12" width="198" height="22" rx="6" fill="#0369a1" opacity="0.55" />
+    <text x="111" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#bae6fd">
+      2. BUILD IDENTITY &amp; OCI CONFIG
+    </text>
+
+    <!-- Build Steps & Ownership Separation -->
+    <rect x="12" y="46" width="198" height="214" rx="8" fill="#0c4a6e" stroke="#0284c7" stroke-width="1.3" />
+    <text x="111" y="65" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.8" font-weight="700" fill="#f0f9ff">
+      Build-Time Step Semantics
+    </text>
+    <text x="111" y="86" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" fill="#6ee7b7">
+      Sets identity for later RUN steps
+    </text>
+    <text x="111" y="102" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.3" fill="#bae6fd">
+      USER root selects build-time UID 0
+    </text>
+    <text x="111" y="116" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.3" fill="#bae6fd">
+      (not runtime privilege escalation)
+    </text>
+    <text x="111" y="138" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" fill="#fda4af" font-weight="600">
+      Does NOT change COPY / ADD owner:
+    </text>
+    <text x="111" y="153" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#fecdd3">
+      Files default to 0:0 unless --chown
+    </text>
+    <text x="111" y="175" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.4" fill="#fde68a">
+      WORKDIR ownership varies by builder
+    </text>
+    <text x="111" y="190" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#fef3c7">
+      (BK v0.26.2 uses active USER for new
+    </text>
+    <text x="111" y="204" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#fef3c7">
+      dirs; always mkdir + chown explicitly)
+    </text>
+    <text x="111" y="226" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.3" fill="#e0f2fe">
+      Prefer COPY --chown over RUN chown
+    </text>
+    <text x="111" y="241" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#94a3b8">
+      to avoid overlayfs copy-up bloat
+    </text>
+
+    <path d="M 111 260 L 111 286" fill="none" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrowSky)" />
+
+    <!-- OCI Metadata & Stage Inheritance -->
+    <rect x="12" y="290" width="198" height="154" rx="8" fill="#1e293b" stroke="#38bdf8" stroke-width="1.2" />
+    <text x="111" y="309" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.6" font-weight="700" fill="#e0f2fe">
+      OCI Config &amp; Stage Inheritance
+    </text>
+    <text x="111" y="330" text-anchor="middle" font-family="system-ui, monospace" font-size="8.4" fill="#7dd3fc">
+      .Config.User / OCI config.User
+    </text>
+    <text x="111" y="346" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#cbd5e1">
+      Last USER sets image default user
+    </text>
+    <text x="111" y="366" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.3" fill="#6ee7b7">
+      empty_layer: true (0 new diff_ids)
+    </text>
+    <text x="111" y="381" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#94a3b8">
+      vs RUN adduser/chown writes diff tar
+    </text>
+    <text x="111" y="403" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.3" fill="#e0f2fe">
+      Derived (FROM s1): inherits User
+    </text>
+    <text x="111" y="419" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.3" fill="#fca5a5">
+      Independent (FROM base): resets to
+    </text>
+    <text x="111" y="433" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#fca5a5">
+      base image default (often root)
+    </text>
+  </g>
+
+  <!-- Connector 2 -> 3 -->
+  <path d="M 488 335 L 508 180" fill="none" stroke="#fbbf24" stroke-width="2" marker-end="url(#arrowAmber)" />
+
+  <!-- COLUMN 3: RUNTIME IDENTITY OVERRIDES -->
+  <g transform="translate(512, 72)">
+    <rect width="222" height="458" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="12" y="12" width="198" height="22" rx="6" fill="#0f766e" opacity="0.55" />
+    <text x="111" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#99f6e4">
+      3. RUNTIME OVERRIDES
+    </text>
+
+    <!-- Docker CLI & Compose -->
+    <rect x="12" y="46" width="198" height="190" rx="8" fill="#1e293b" stroke="#0d9488" stroke-width="1.2" />
+    <text x="111" y="65" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.8" font-weight="700" fill="#ccfbf1">
+      Docker CLI &amp; Compose
+    </text>
+    <text x="111" y="87" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.4" fill="#e2e8f0">
+      Default runtime CMD / ENTRYPOINT
+    </text>
+    <text x="111" y="101" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.4" fill="#6ee7b7">
+      start under image config.User
+    </text>
+    <text x="111" y="124" text-anchor="middle" font-family="system-ui, monospace" font-size="8.4" fill="#7dd3fc">
+      docker run --user UID[:GID]
+    </text>
+    <text x="111" y="140" text-anchor="middle" font-family="system-ui, monospace" font-size="8.4" fill="#7dd3fc">
+      --group-add GID (appends supp)
+    </text>
+    <text x="111" y="162" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.3" fill="#cbd5e1">
+      Runtime flags override image User
+    </text>
+    <text x="111" y="184" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.4" fill="#fde68a">
+      Compose (docs):
+    </text>
+    <text x="111" y="199" text-anchor="middle" font-family="system-ui, monospace" font-size="8.2" fill="#fef3c7">
+      user: "10001:10001"
+    </text>
+    <text x="111" y="214" text-anchor="middle" font-family="system-ui, monospace" font-size="8.2" fill="#fef3c7">
+      group_add: ["10002"]
+    </text>
+
+    <path d="M 111 236 L 111 262" fill="none" stroke="#34d399" stroke-width="2" marker-end="url(#arrowEmerald)" />
+
+    <!-- Kubernetes securityContext -->
+    <rect x="12" y="266" width="198" height="178" rx="8" fill="#172554" stroke="#3b82f6" stroke-width="1.2" />
+    <text x="111" y="285" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.6" font-weight="700" fill="#dbeafe">
+      Kubernetes securityContext
+    </text>
+    <text x="111" y="303" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" fill="#93c5fd">
+      (Authoritative docs reference)
+    </text>
+    <text x="111" y="323" text-anchor="middle" font-family="system-ui, monospace" font-size="8.3" fill="#e0f2fe">
+      runAsUser / runAsGroup
+    </text>
+    <text x="111" y="339" text-anchor="middle" font-family="system-ui, monospace" font-size="8.3" fill="#e0f2fe">
+      supplementalGroups: [GID]
+    </text>
+    <text x="111" y="359" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#fde68a">
+      runAsNonRoot: validation gate only
+    </text>
+    <text x="111" y="373" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#fca5a5">
+      (does not pick UID; named image USER
+    </text>
+    <text x="111" y="387" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#fca5a5">
+      can fail kubelet non-root check)
+    </text>
+    <text x="111" y="408" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#a7f3d0">
+      fsGroup: volume ownership + GID
+    </text>
+    <text x="111" y="422" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" fill="#cbd5e1">
+      (depends on volume &amp; driver support)
+    </text>
+  </g>
+
+  <!-- Connector 3 -> 4 -->
+  <path d="M 734 190 L 754 165" fill="none" stroke="#34d399" stroke-width="2" marker-end="url(#arrowEmerald)" />
+
+  <!-- COLUMN 4: KERNEL & SECURITY BOUNDARIES -->
+  <g transform="translate(758, 72)">
+    <rect width="222" height="458" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="12" y="12" width="198" height="22" rx="6" fill="#065f46" opacity="0.55" />
+    <text x="111" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#a7f3d0">
+      4. KERNEL &amp; SECURITY BOUNDARY
+    </text>
+
+    <!-- Kernel Permission Enforcement -->
+    <rect x="12" y="46" width="198" height="200" rx="8" fill="#064e3b" stroke="#10b981" stroke-width="1.2" />
+    <text x="111" y="65" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.8" font-weight="700" fill="#ecfdf5">
+      Kernel Permission Checks
+    </text>
+    <text x="111" y="86" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.3" fill="#a7f3d0">
+      Evaluates numeric euid, egid, and
+    </text>
+    <text x="111" y="100" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.3" fill="#a7f3d0">
+      supplementary groups vs. inode UID/GID
+    </text>
+    <text x="111" y="122" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.3" fill="#e2e8f0">
+      Dir +x = traverse; +w = add/unlink
+    </text>
+    <text x="111" y="138" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.3" fill="#6ee7b7">
+      Code: 0:0 (ro) | Data: app:app (rw)
+    </text>
+    <text x="111" y="160" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.3" fill="#fde68a">
+      Bind mounts match numeric UID/GID
+    </text>
+    <text x="111" y="175" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#fef3c7">
+      (rootful non-remapped vs. userns)
+    </text>
+    <text x="111" y="198" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#fca5a5">
+      Avoid chmod 777: weakens DAC,
+    </text>
+    <text x="111" y="213" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#fca5a5">
+      though namespaces still isolate
+    </text>
+    <text x="111" y="233" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" fill="#94a3b8">
+      Ports depend on CAP_NET_BIND &amp; sysctl
+    </text>
+
+    <path d="M 111 246 L 111 272" fill="none" stroke="#34d399" stroke-width="2" marker-end="url(#arrowEmerald)" />
+
+    <!-- Defense-in-Depth Boundaries -->
+    <rect x="12" y="276" width="198" height="168" rx="8" fill="#4c0519" stroke="#f43f5e" stroke-width="1.2" />
+    <text x="111" y="295" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.6" font-weight="700" fill="#fecdd3">
+      Defense-in-Depth Boundary
+    </text>
+    <text x="111" y="316" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.3" fill="#fda4af">
+      USER alone is NOT full isolation
+    </text>
+    <text x="111" y="337" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#a7f3d0">
+      + Non-root USER (CapEff=0)
+    </text>
+    <text x="111" y="353" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#a7f3d0">
+      + --security-opt=no-new-privileges
+    </text>
+    <text x="111" y="369" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#a7f3d0">
+      + --read-only rootfs + scoped tmpfs
+    </text>
+    <text x="111" y="385" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#e2e8f0">
+      + Seccomp, AppArmor/SELinux, caps
+    </text>
+    <text x="111" y="405" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#bae6fd">
+      Distinct from: userns-remap &amp;
+    </text>
+    <text x="111" y="419" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#bae6fd">
+      rootless Docker engine (host UID map)
+    </text>
+    <text x="111" y="434" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" fill="#94a3b8">
+      Never pair with --privileged or sudo
+    </text>
+  </g>
+
+  <!-- Footer -->
+  <rect x="20" y="546" width="960" height="54" rx="8" fill="#111827" stroke="#1f2937" stroke-width="1" />
+  <text x="500" y="568" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.3" font-weight="600" fill="#e2e8f0">
+    Engineering Principle: Prefer explicit numeric UID:GID, keep code root-owned (read-only), grant write access only to scoped directories.
+  </text>
+  <text x="500" y="587" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.8" fill="#94a3b8">
+    Combine non-root USER with read-only rootfs, no-new-privileges, dropped capabilities, and orchestrator securityContext validation.
+  </text>
+</svg>
