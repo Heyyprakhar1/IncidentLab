@@ -1,0 +1,344 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 620" width="100%" height="100%" role="img" aria-labelledby="svg-title svg-desc">
+  <title id="svg-title">Dockerfile EXPOSE Metadata, Container Sockets, Runtime Port Publishing, and Network Boundaries</title>
+  <desc id="svg-desc">Four-column architectural diagram separating three independent mechanisms: (1) Dockerfile EXPOSE metadata, Config.ExposedPorts, empty_layer history, stage inheritance, and BuildKit cache; (2) network namespace socket binding on container 127.0.0.1 versus 0.0.0.0; (3) runtime publishing (-p, -P, --expose), HostConfig.PortBindings versus NetworkSettings.Ports, and user-defined bridge DNS without EXPOSE or -p; and (4) production security boundaries, Compose expose versus ports, and Kubernetes containerPort, Service, and NetworkPolicy.</desc>
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b0f19" />
+      <stop offset="100%" stop-color="#111827" />
+    </linearGradient>
+    <filter id="dropShadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000000" flood-opacity="0.45" />
+    </filter>
+    <marker id="arrowIndigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#818cf8" />
+    </marker>
+    <marker id="arrowSky" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
+    </marker>
+    <marker id="arrowAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24" />
+    </marker>
+    <marker id="arrowEmerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399" />
+    </marker>
+  </defs>
+
+  <!-- Canvas Background -->
+  <rect width="1000" height="620" rx="16" fill="url(#bgGrad)" stroke="#1f2937" stroke-width="1.5" />
+
+  <!-- Title & Subtitle -->
+  <text x="500" y="34" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="18.5" font-weight="700" fill="#f8fafc" letter-spacing="0.2">
+    EXPOSE Metadata, Application Sockets, Port Publishing &amp; Network Boundaries
+  </text>
+  <text x="500" y="54" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.2" fill="#cbd5e1">
+    Image Config.ExposedPorts vs. in-container socket bind vs. runtime -p/-P publishing and orchestrator routing
+  </text>
+
+  <!-- COLUMN 1: DOCKERFILE & IMAGE CONFIG -->
+  <g transform="translate(20, 72)">
+    <rect width="222" height="458" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="12" y="12" width="198" height="22" rx="6" fill="#4338ca" opacity="0.55" />
+    <text x="111" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#c7d2fe">
+      1. DOCKERFILE &amp; METADATA
+    </text>
+
+    <!-- Syntax & Config.ExposedPorts -->
+    <rect x="12" y="46" width="198" height="222" rx="8" fill="#1e1b4b" stroke="#6366f1" stroke-width="1.2" />
+    <text x="111" y="65" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.8" font-weight="700" fill="#e0e7ff">
+      EXPOSE Syntax &amp; Config
+    </text>
+    <text x="111" y="85" text-anchor="middle" font-family="system-ui, monospace" font-size="8.4" fill="#c7d2fe">
+      EXPOSE 8000 8000/udp $APP_PORT
+    </text>
+    <text x="111" y="102" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#7dd3fc">
+      Defaults to /tcp; supports ARG/ENV
+    </text>
+    <text x="111" y="120" text-anchor="middle" font-family="system-ui, monospace" font-size="8.2" fill="#a7f3d0">
+      .Config.ExposedPorts: {"8000/tcp":{}}
+    </text>
+    <text x="111" y="140" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#e0e7ff">
+      empty_layer: true (0 new diff_ids)
+    </text>
+    <text x="111" y="159" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#fde68a">
+      Changes config, manifest &amp; .Id
+    </text>
+    <text x="111" y="173" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" fill="#cbd5e1">
+      (COPY/RUN stay CACHED on BK v0.26.2)
+    </text>
+    <text x="111" y="194" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#fca5a5">
+      70000/abc fail invalid containerPort
+    </text>
+    <text x="111" y="208" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#fde68a">
+      (df 1.20 accepts /sctp despite docs)
+    </text>
+    <text x="111" y="232" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#94a3b8">
+      Derived (FROM s1) inherits ports;
+    </text>
+    <text x="111" y="246" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#94a3b8">
+      Independent (FROM base) uses base
+    </text>
+
+    <path d="M 111 268 L 111 294" fill="none" stroke="#818cf8" stroke-width="2" marker-end="url(#arrowIndigo)" />
+
+    <!-- What EXPOSE Does NOT Do -->
+    <rect x="12" y="298" width="198" height="146" rx="8" fill="#451a03" stroke="#f59e0b" stroke-width="1.2" />
+    <text x="111" y="317" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.6" font-weight="700" fill="#fef3c7">
+      Metadata Only (Not Network)
+    </text>
+    <text x="111" y="339" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.3" fill="#fca5a5">
+      Does NOT start a process listener
+    </text>
+    <text x="111" y="357" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.3" fill="#fca5a5">
+      Does NOT publish ports to host
+    </text>
+    <text x="111" y="375" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.3" fill="#fca5a5">
+      Does NOT open or restrict bridges
+    </text>
+    <text x="111" y="397" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#fde68a">
+      NOT required for -p publishing or
+    </text>
+    <text x="111" y="411" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#fde68a">
+      same-bridge container DNS access
+    </text>
+    <text x="111" y="431" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" fill="#cbd5e1">
+      Feeds -P (--publish-all) &amp; inspection
+    </text>
+  </g>
+
+  <!-- Connector 1 -> 2 (Metadata reference only, distinct from packet flow) -->
+  <path d="M 242 190 L 262 165" fill="none" stroke="#38bdf8" stroke-width="2" stroke-dasharray="4 3" marker-end="url(#arrowSky)" />
+
+  <!-- COLUMN 2: CONTAINER SOCKET & NAMESPACE -->
+  <g transform="translate(266, 72)">
+    <rect width="222" height="458" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="12" y="12" width="198" height="22" rx="6" fill="#0369a1" opacity="0.55" />
+    <text x="111" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#bae6fd">
+      2. SOCKET &amp; NAMESPACE
+    </text>
+
+    <!-- Application Bind Address -->
+    <rect x="12" y="46" width="198" height="222" rx="8" fill="#0c4a6e" stroke="#0284c7" stroke-width="1.3" />
+    <text x="111" y="65" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.8" font-weight="700" fill="#f0f9ff">
+      Application Socket Binding
+    </text>
+    <text x="111" y="86" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.3" fill="#e0f2fe">
+      Process opens TCP/UDP socket inside
+    </text>
+    <text x="111" y="100" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.3" fill="#e0f2fe">
+      the container's network namespace
+    </text>
+    <text x="111" y="123" text-anchor="middle" font-family="system-ui, monospace" font-size="8.4" fill="#fca5a5" font-weight="600">
+      Bind 127.0.0.1:8000 (lo only)
+    </text>
+    <text x="111" y="138" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#fecdd3">
+      Reachable inside same namespace;
+    </text>
+    <text x="111" y="152" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#fecdd3">
+      unreachable from peers or host -p!
+    </text>
+    <text x="111" y="176" text-anchor="middle" font-family="system-ui, monospace" font-size="8.4" fill="#6ee7b7" font-weight="600">
+      Bind 0.0.0.0:8000 (IPv4 wildcard)
+    </text>
+    <text x="111" y="191" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#a7f3d0">
+      Accepts eth0 bridge + container lo
+    </text>
+    <text x="111" y="205" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" fill="#cbd5e1">
+      (Not a client dest or IPv6 guarantee)
+    </text>
+    <text x="111" y="230" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#fde68a">
+      Exposed port with NO listener:
+    </text>
+    <text x="111" y="245" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#fef3c7">
+      host -p binds yet returns ECONNREFUSED
+    </text>
+
+    <path d="M 111 268 L 111 294" fill="none" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrowSky)" />
+
+    <!-- Peer Container Bridge Path -->
+    <rect x="12" y="298" width="198" height="146" rx="8" fill="#1e293b" stroke="#38bdf8" stroke-width="1.2" />
+    <text x="111" y="317" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.6" font-weight="700" fill="#e0f2fe">
+      User-Defined Bridge Path
+    </text>
+    <text x="111" y="339" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.3" fill="#6ee7b7">
+      Same-bridge containers reach any
+    </text>
+    <text x="111" y="353" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.3" fill="#6ee7b7">
+      0.0.0.0 socket via name or alias DNS
+    </text>
+    <text x="111" y="376" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.2" fill="#bae6fd">
+      Requires NEITHER EXPOSE NOR -p
+    </text>
+    <text x="111" y="399" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#cbd5e1">
+      (veth pair -&gt; bridge -&gt; peer veth;
+    </text>
+    <text x="111" y="413" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#cbd5e1">
+      subject to network &amp; firewall policy)
+    </text>
+    <text x="111" y="432" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" fill="#94a3b8">
+      Container 127.0.0.1 != Host 127.0.0.1
+    </text>
+  </g>
+
+  <!-- Connector 2 -> 3 -->
+  <path d="M 488 190 L 508 165" fill="none" stroke="#fbbf24" stroke-width="2" marker-end="url(#arrowAmber)" />
+
+  <!-- COLUMN 3: RUNTIME PUBLISHING & INSPECTION -->
+  <g transform="translate(512, 72)">
+    <rect width="222" height="458" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="12" y="12" width="198" height="22" rx="6" fill="#0f766e" opacity="0.55" />
+    <text x="111" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#99f6e4">
+      3. RUNTIME PUBLISHING
+    </text>
+
+    <!-- Flags -p, -P, and runtime expose -->
+    <rect x="12" y="46" width="198" height="214" rx="8" fill="#1e293b" stroke="#0d9488" stroke-width="1.2" />
+    <text x="111" y="65" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.8" font-weight="700" fill="#ccfbf1">
+      Flags: -p, -P, and --expose
+    </text>
+    <text x="111" y="86" text-anchor="middle" font-family="system-ui, monospace" font-size="8.2" fill="#6ee7b7">
+      -p 127.0.0.1::8000/tcp
+    </text>
+    <text x="111" y="100" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#a7f3d0">
+      Ephemeral host port on loopback only
+    </text>
+    <text x="111" y="121" text-anchor="middle" font-family="system-ui, monospace" font-size="8.2" fill="#fca5a5">
+      -p 8000:8000 (defaults 0.0.0.0)
+    </text>
+    <text x="111" y="139" text-anchor="middle" font-family="system-ui, monospace" font-size="8.2" fill="#fde68a">
+      -P (--publish-all)
+    </text>
+    <text x="111" y="153" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" fill="#fef3c7">
+      Publishes EXPOSE/--expose ports using
+    </text>
+    <text x="111" y="166" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" fill="#fef3c7">
+      bridge host_binding_ipv4 (0.0.0.0 def)
+    </text>
+    <text x="111" y="187" text-anchor="middle" font-family="system-ui, monospace" font-size="8.2" fill="#7dd3fc">
+      --expose 9100 (runtime metadata)
+    </text>
+    <text x="111" y="201" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" fill="#bae6fd">
+      Adds container ExposedPorts only;
+    </text>
+    <text x="111" y="214" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" fill="#bae6fd">
+      source image unchanged, no -p publish
+    </text>
+    <text x="111" y="238" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" fill="#94a3b8">
+      Path: NAT/iptables/nft + optional proxy
+    </text>
+
+    <path d="M 111 260 L 111 286" fill="none" stroke="#34d399" stroke-width="2" marker-end="url(#arrowEmerald)" />
+
+    <!-- Requested vs Effective Inspection -->
+    <rect x="12" y="290" width="198" height="154" rx="8" fill="#172554" stroke="#3b82f6" stroke-width="1.2" />
+    <text x="111" y="309" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.6" font-weight="700" fill="#dbeafe">
+      Requested vs. Effective Maps
+    </text>
+    <text x="111" y="330" text-anchor="middle" font-family="system-ui, monospace" font-size="8.2" fill="#7dd3fc">
+      HostConfig.PortBindings
+    </text>
+    <text x="111" y="345" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#e0f2fe">
+      Requested config (HostPort="" for
+    </text>
+    <text x="111" y="359" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#e0f2fe">
+      ephemeral; {} with -P)
+    </text>
+    <text x="111" y="381" text-anchor="middle" font-family="system-ui, monospace" font-size="8.2" fill="#6ee7b7">
+      NetworkSettings.Ports &amp; docker port
+    </text>
+    <text x="111" y="396" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#a7f3d0">
+      Effective allocated host IP:port
+    </text>
+    <text x="111" y="418" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" fill="#fca5a5">
+      Host port collision fails startup
+    </text>
+    <text x="111" y="432" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" fill="#cbd5e1">
+      (null / empty when unpublished)
+    </text>
+  </g>
+
+  <!-- Connector 3 -> 4 -->
+  <path d="M 734 190 L 754 165" fill="none" stroke="#34d399" stroke-width="2" marker-end="url(#arrowEmerald)" />
+
+  <!-- COLUMN 4: SECURITY & ORCHESTRATORS -->
+  <g transform="translate(758, 72)">
+    <rect width="222" height="458" rx="12" fill="#131b2e" stroke="#334155" stroke-width="1.5" filter="url(#dropShadow)" />
+    <rect x="12" y="12" width="198" height="22" rx="6" fill="#065f46" opacity="0.55" />
+    <text x="111" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#a7f3d0">
+      4. SECURITY &amp; ORCHESTRATORS
+    </text>
+
+    <!-- Compose & Kubernetes -->
+    <rect x="12" y="46" width="198" height="214" rx="8" fill="#064e3b" stroke="#10b981" stroke-width="1.2" />
+    <text x="111" y="65" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.8" font-weight="700" fill="#ecfdf5">
+      Compose &amp; Kubernetes (Docs)
+    </text>
+    <text x="111" y="86" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.3" fill="#fde68a" font-weight="600">
+      Docker Compose:
+    </text>
+    <text x="111" y="101" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#d1fae5">
+      expose: internal only (not an ACL)
+    </text>
+    <text x="111" y="115" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#d1fae5">
+      ports: publishes to host interfaces
+    </text>
+    <text x="111" y="138" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.3" fill="#7dd3fc" font-weight="600">
+      Kubernetes:
+    </text>
+    <text x="111" y="153" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#e0f2fe">
+      containerPort: informational only
+    </text>
+    <text x="111" y="167" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#e0f2fe">
+      (no auto listener, Service, or firewall)
+    </text>
+    <text x="111" y="185" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#a7f3d0">
+      Service: routes port -&gt; targetPort
+    </text>
+    <text x="111" y="203" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#a7f3d0">
+      NetworkPolicy: CNI L3/L4 enforcement
+    </text>
+    <text x="111" y="226" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" fill="#cbd5e1">
+      Rootless (slirp4netns/pasta) &amp; IPv6
+    </text>
+    <text x="111" y="240" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" fill="#cbd5e1">
+      differ in binding &amp; packet paths
+    </text>
+
+    <path d="M 111 260 L 111 286" fill="none" stroke="#34d399" stroke-width="2" marker-end="url(#arrowEmerald)" />
+
+    <!-- Security Boundaries -->
+    <rect x="12" y="290" width="198" height="154" rx="8" fill="#4c0519" stroke="#f43f5e" stroke-width="1.2" />
+    <text x="111" y="309" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.6" font-weight="700" fill="#fecdd3">
+      Production Security Controls
+    </text>
+    <text x="111" y="330" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.3" fill="#fda4af" font-weight="600">
+      EXPOSE is NOT a security boundary
+    </text>
+    <text x="111" y="348" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#fecdd3">
+      Bare -p H:C binds 0.0.0.0 &amp; Docker
+    </text>
+    <text x="111" y="362" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#fecdd3">
+      rules can bypass simple host ufw assumptions
+    </text>
+    <text x="111" y="383" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#a7f3d0">
+      Publish edge proxy only; keep backends
+    </text>
+    <text x="111" y="397" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.1" fill="#a7f3d0">
+      unpublished on internal bridges
+    </text>
+    <text x="111" y="418" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" fill="#fde68a">
+      Loopback -p != auth (Engine &lt;28.0.0
+    </text>
+    <text x="111" y="432" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" fill="#fde68a">
+      &amp; CVE-2025-54388 localhost caveats)
+    </text>
+  </g>
+
+  <!-- Footer -->
+  <rect x="20" y="546" width="960" height="54" rx="8" fill="#111827" stroke="#1f2937" stroke-width="1" />
+  <text x="500" y="568" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.3" font-weight="600" fill="#e2e8f0">
+    Engineering Principle: Keep EXPOSE (metadata), socket binding (0.0.0.0 vs. 127.0.0.1), and runtime publishing (-p / -P) distinct.
+  </text>
+  <text x="500" y="587" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.8" fill="#94a3b8">
+    Use internal user-defined bridges for service-to-service traffic, publish only edge entry points, and bind dev ports to 127.0.0.1.
+  </text>
+</svg>
